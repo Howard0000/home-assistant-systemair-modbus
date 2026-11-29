@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .modbus import ModbusTcpClient
 from .derived import compute_derived
@@ -32,15 +32,18 @@ class SystemairCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     async def _async_update_data(self) -> dict[str, Any]:
-        base = await self.client.read_register_map([r.__dict__ for r in self.model.REGISTERS])
-        # Optional model text is cached on success, retried after startup failures.
-        if getattr(self.model, "model_id", None) == "save":
-            self._save_model_text = await read_save_model_name(
-                self.client, self.model, self._save_model_text
-            )
-            base["system_type"] = self._save_model_text
-            update_save_airflow(self.model, self._save_model_text, self._airflow_override)
+        try:
+            base = await self.client.read_register_map([r.__dict__ for r in self.model.REGISTERS])
+            # Optional model text is cached on success, retried after startup failures.
+            if getattr(self.model, "model_id", None) == "save":
+                self._save_model_text = await read_save_model_name(
+                    self.client, self.model, self._save_model_text
+                )
+                base["system_type"] = self._save_model_text
+                update_save_airflow(self.model, self._save_model_text, self._airflow_override)
 
-        derived = compute_derived(self.model, base)
-        base.update(derived)
-        return base
+            derived = compute_derived(self.model, base)
+            base.update(derived)
+            return base
+        except Exception as err:  # noqa: BLE001 - HA expects UpdateFailed
+            raise UpdateFailed(f"Systemair poll failed: {err}") from err

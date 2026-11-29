@@ -1,8 +1,10 @@
 """Config flow for Systemair Modbus."""
 from __future__ import annotations
 
+import ipaddress
 import logging
 import asyncio
+import re
 
 import async_timeout
 import voluptuous as vol
@@ -11,7 +13,15 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from .entity_id_migration import restore_legacy_save_ids
 from homeassistant.data_entry_flow import FlowResult
-from homeassistant.helpers.selector import SerialPortSelector, NumberSelector, NumberSelectorConfig, NumberSelectorMode
+from homeassistant.helpers.selector import (
+    SerialPortSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 from homeassistant.components.modbus import async_get_temporary_unit
 from modbus_connection import ModbusSerialParams
 
@@ -24,6 +34,8 @@ from .const import (
     CONF_MODEL,
     CONF_UNIT_MODEL,
     CONF_GATEWAY_PROFILE,
+    CONF_PASSWORD,
+    CONNECTION_TYPE_CONNECT2,
     GATEWAY_PROFILE_GENERIC,
     GATEWAY_PROFILE_SAVE_CONNECT,
     DEFAULT_GATEWAY_PROFILE,
@@ -33,8 +45,45 @@ from .const import (
     SUPPORTED_MODELS,
     UNIT_MODEL_QV_MAX,
 )
+from .http_client import HttpModbusClient
 from .modbus import ModbusTcpClient
 from .models import MODEL_REGISTRY
+
+CONNECTION_TYPE_TCP = "tcp"
+CONNECTION_TYPE_AUX2 = "aux2"
+
+CONNECTION_TYPE_OPTIONS = {
+    CONNECTION_TYPE_TCP: "Modbus TCP/IP (network)",
+    CONNECTION_TYPE_AUX2: "Modbus RTU (serial)",
+    CONNECTION_TYPE_CONNECT2: "Systemair SAVE Connect 2.0 (HTTP API)",
+}
+
+GATEWAY_PROFILE_OPTIONS = {
+    GATEWAY_PROFILE_GENERIC: "Standard communication",
+    GATEWAY_PROFILE_SAVE_CONNECT: "Cautious communication (limited load)",
+}
+
+CONNECT2_DEFAULT_PORT = 80
+
+_HOSTNAME_RE = re.compile(
+    r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
+    r"(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*"
+)
+
+
+def _valid_host(host: str) -> bool:
+    """Accept an IP literal or a plain DNS name, nothing that can alter a URL."""
+    if not host or any(char.isspace() for char in host):
+        return False
+    if any(char in host for char in "@/?#"):
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        pass
+    return _HOSTNAME_RE.fullmatch(host) is not None
+
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,14 +138,16 @@ class SystemairModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_connection(self, user_input=None) -> FlowResult:
         """Choose transport without changing existing TCP setup."""
         if user_input is not None:
-            if user_input["connection_type"] == "tcp":
+            if user_input["connection_type"] == CONNECTION_TYPE_TCP:
                 return await self.async_step_tcp()
+            if user_input["connection_type"] == CONNECTION_TYPE_CONNECT2:
+                return await self.async_step_connect2()
             return await self.async_step_aux2()
 
         return self.async_show_form(
             step_id="connection",
             data_schema=vol.Schema({
-                vol.Required("connection_type", default="tcp"): vol.In({"tcp": "Modbus TCP/IP (nettverk)", "aux2": "Modbus RTU (seriell)"}),
+                vol.Required("connection_type", default=CONNECTION_TYPE_TCP): vol.In(CONNECTION_TYPE_OPTIONS),
             }),
         )
 
@@ -118,7 +169,7 @@ class SystemairModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
             self._abort_if_unique_id_configured()
             return self.async_create_entry(
-                title="Modbus RTU (seriell)",
+                title="Modbus RTU (serial)",
                 data={"connection_type": "aux2", **settings},
             )
 
@@ -156,6 +207,121 @@ class SystemairModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 result = await unit.read_holding_registers(probe_address, 1)
         if not isinstance(result, (list, tuple)) or len(result) != 1:
             raise ValueError(f"Unexpected response: {result!r}")
+
+    async def async_step_connect2(self, user_input=None) -> FlowResult:
+        """Collect SAVE Connect 2.0 HTTP API settings and validate the device."""
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            host = str(user_input[CONF_HOST]).strip()
+            port = int(user_input[CONF_PORT])
+            slave = int(user_input[CONF_SLAVE])
+            password = str(user_input[CONF_PASSWORD])
+            scan_interval = int(user_input[CONF_SCAN_INTERVAL])
+
+            if not _valid_host(host):
+                errors["base"] = "invalid_host"
+                return self.async_show_form(
+                    step_id="connect2",
+                    data_schema=self._connect2_schema(),
+                    errors=errors,
+                )
+
+            # Slave ID is kept in the form for parity, but one unit per
+            # host:port must not create duplicate entries.
+            await self.async_set_unique_id(f"connect2:{host.lower()}:{port}")
+            self._abort_if_unique_id_configured()
+
+            try:
+                await self._async_validate_connect2(
+                    host=host, port=port, slave=slave, password=password
+                )
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug(
+                    "Cannot connect to Systemair Connect 2.0 device: %s: %s",
+                    type(err).__name__,
+                    err,
+                )
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_create_entry(
+                    title="Systemair SAVE Connect 2.0",
+                    data={
+                        "connection_type": CONNECTION_TYPE_CONNECT2,
+                        CONF_MODEL: "save",
+                        CONF_HOST: host,
+                        CONF_PORT: port,
+                        CONF_SLAVE: slave,
+                        CONF_PASSWORD: password,
+                        CONF_SCAN_INTERVAL: scan_interval,
+                    },
+                )
+
+        return self.async_show_form(
+            step_id="connect2",
+            data_schema=self._connect2_schema(),
+            errors=errors,
+        )
+
+    @staticmethod
+    def _connect2_schema():
+        return vol.Schema({
+            vol.Required(CONF_HOST): str,
+            vol.Required(CONF_PORT, default=CONNECT2_DEFAULT_PORT): vol.All(
+                vol.Coerce(int), vol.Range(min=1, max=65535)
+            ),
+            vol.Required(CONF_SLAVE, default=DEFAULT_SLAVE): NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)),
+            vol.Required(CONF_PASSWORD, default=""): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.Coerce(int),
+        })
+
+    @staticmethod
+    async def _async_validate_connect2(
+        *, host: str, port: int, slave: int, password: str
+    ) -> None:
+        """Verify that the HTTP endpoint is a Systemair Connect 2.0 unit.
+
+        Primary check: /unit_version must expose a non-empty "MB Model".
+        Fallback: the supply-air setpoint register (2000) must hold a sane
+        10.0-30.0 °C value. Together these stop an arbitrary HTTP server
+        that answers {} or zeros from being accepted.
+        """
+        client = HttpModbusClient(host=host, port=port, slave=slave, password=password)
+        try:
+            async with async_timeout.timeout(25):
+                try:
+                    version = await client.read_unit_version()
+                except RuntimeError as err:
+                    _LOGGER.debug("Connect 2.0 /unit_version check failed: %s", err)
+                    version = {}
+
+                model = version.get("MB Model")
+                if isinstance(model, str) and model.strip():
+                    return
+
+                _LOGGER.debug(
+                    "Connect 2.0 /unit_version had no MB Model; "
+                    "falling back to setpoint register 2000"
+                )
+                # Raw word (0.1 °C units), deliberately unscaled: a SAVE unit
+                # keeps its supply-air setpoint between 10.0 and 30.0 °C.
+                setpoint_def = {
+                    "key": "supply_air_setpoint_raw",
+                    "address": 2000,
+                    "input_type": "holding",
+                    "data_type": "uint16",
+                    "scale": 1.0,
+                    "offset": 0.0,
+                    "precision": None,
+                }
+                result = await client.read_register_map([setpoint_def])
+                setpoint = result.get("supply_air_setpoint_raw")
+                if not isinstance(setpoint, (int, float)) or not 100 <= setpoint <= 300:
+                    raise ConnectionError(
+                        f"Connect 2.0 validation failed: setpoint={setpoint!r}"
+                    )
+        finally:
+            await client.async_close()
 
     async def async_step_tcp(self, user_input=None) -> FlowResult:
         errors: dict[str, str] = {}
@@ -208,12 +374,10 @@ class SystemairModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         model_options = {mid: MODEL_REGISTRY[mid].model_name for mid in SUPPORTED_MODELS}
 
-        gateway_profile_options = {GATEWAY_PROFILE_GENERIC: "Standard kommunikasjon", GATEWAY_PROFILE_SAVE_CONNECT: "Forsiktig kommunikasjon (begrenset belastning)"}
-
         schema = vol.Schema(
             {
                 vol.Required(CONF_MODEL, default=SUPPORTED_MODELS[0]): vol.In(model_options),
-                vol.Required(CONF_GATEWAY_PROFILE, default=DEFAULT_GATEWAY_PROFILE): vol.In(gateway_profile_options),
+                vol.Required(CONF_GATEWAY_PROFILE, default=DEFAULT_GATEWAY_PROFILE): vol.In(GATEWAY_PROFILE_OPTIONS),
                 vol.Required(CONF_HOST): str,
                 vol.Required(CONF_PORT, default=DEFAULT_PORT): vol.Coerce(int),
                 vol.Required(CONF_SLAVE, default=DEFAULT_SLAVE): NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)),
@@ -271,15 +435,23 @@ class SystemairOptionsFlow(config_entries.OptionsFlow):
             CONF_GATEWAY_PROFILE,
             self._config_entry.data.get(CONF_GATEWAY_PROFILE, DEFAULT_GATEWAY_PROFILE),
         )
+        current_password = self._config_entry.options.get(
+            CONF_PASSWORD,
+            self._config_entry.data.get(CONF_PASSWORD, ""),
+        )
 
-        gateway_profile_options = {GATEWAY_PROFILE_GENERIC: "Standard kommunikasjon", GATEWAY_PROFILE_SAVE_CONNECT: "Forsiktig kommunikasjon (begrenset belastning)"}
+        connection_type = self._config_entry.data.get("connection_type")
+        is_rtu = connection_type == CONNECTION_TYPE_AUX2
+        is_connect2 = connection_type == CONNECTION_TYPE_CONNECT2
 
-        is_rtu = self._config_entry.data.get("connection_type") == "aux2"
         fields = {
             vol.Optional("restore_legacy_save_ids", default=False): bool,
         }
-        if not is_rtu:
-            fields[vol.Required(CONF_GATEWAY_PROFILE, default=current_profile)] = vol.In(gateway_profile_options)
+        # Connect 2.0 has no gateway profile; hide it exactly like RTU.
+        if not is_rtu and not is_connect2:
+            fields[vol.Required(CONF_GATEWAY_PROFILE, default=current_profile)] = vol.In(GATEWAY_PROFILE_OPTIONS)
         fields[vol.Required(CONF_SCAN_INTERVAL, default=current_scan)] = vol.Coerce(int)
         fields[vol.Required(CONF_SLAVE, default=current_slave)] = NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX))
+        if is_connect2:
+            fields[vol.Required(CONF_PASSWORD, default=current_password)] = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
         return vol.Schema(fields)

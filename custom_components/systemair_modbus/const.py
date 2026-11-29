@@ -9,6 +9,11 @@ CONF_SLAVE = "slave"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_MODEL = "model"
 CONF_UNIT_MODEL = "unit_model"
+CONF_PASSWORD = "password"
+
+# Connection types (stored in entry.data["connection_type"])
+# "tcp" is the default for entries created before connection_type existed.
+CONNECTION_TYPE_CONNECT2 = "connect2"
 
 # NEW: Gateway profile (toleranser/strategier i modbus.py)
 CONF_GATEWAY_PROFILE = "gateway_profile"
