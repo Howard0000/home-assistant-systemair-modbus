@@ -258,10 +258,12 @@ Assistant using entities provided by this integration.
 
 ### Requirements
 
-- Home Assistant **2024.6** or newer (requirement from the previous README; check against the current release)
+- Home Assistant **2026.10** or newer
 - A Systemair SAVE or CD4 unit with compatible Modbus access
 - HACS for the recommended installation method
-- A compatible TCP/IP gateway or RTU serial connection
+- A compatible TCP/IP gateway, an RTU serial connection, or a SAVE Connect 2.0 unit reachable over the network
+
+> **Home Assistant version:** the component imports `modbus_connection` from Home Assistant's Modbus integration, which is available from **2026.10**. `hacs.json` and earlier revisions of this README still list 2024.6; that figure is stale.
 
 ### Install the integration
 
@@ -269,7 +271,7 @@ Assistant using entities provided by this integration.
 2. Search for **Systemair Modbus** and select **Download**. If not available in the HACS search, add the repository as a **Custom repository** of type **Integration**.
 3. Restart Home Assistant.
 4. Navigate to **Settings → Devices & Services → Add integration → Systemair Modbus**.
-5. Select **Modbus TCP/IP (network)** or **Modbus RTU (serial)**.
+5. Select **Modbus TCP/IP (network)**, **Modbus RTU (serial)**, or **Systemair SAVE Connect 2.0 (HTTP API)**.
 6. Follow the corresponding connection guide below.
 
 ### 🔌 Connection guides
@@ -278,8 +280,39 @@ Assistant using entities provided by this integration.
 |---|---|---|
 | Modbus TCP/IP | **[TCP/IP – English](docs/modbus-tcp.md)** · [Norsk](docs/modbus-tcp.no.md) | Elfin EW11, Systemair SAVE Connect |
 | Modbus RTU | **[RTU – English](docs/modbus-rtu.md)** · [Norsk](docs/modbus-rtu.no.md) | Home Assistant Connect AUX-2 with USB-to-RS485 adapter |
+| SAVE Connect 2.0 (HTTP API) | **[HTTP API – English](docs/modbus-http.md)** | Systemair SAVE Connect 2.0 with IAM firmware 1.4.x |
 
-Both guides cover physical wiring, Home Assistant configuration and troubleshooting. **AUX-2 requires an external USB-to-RS485 adapter connected to its USB port** to connect to the ventilation unit's RS485 A/B terminals.
+The TCP/IP and RTU guides cover physical wiring, Home Assistant configuration and troubleshooting. **AUX-2 requires an external USB-to-RS485 adapter connected to its USB port** to connect to the ventilation unit's RS485 A/B terminals.
+
+### 🌐 Systemair SAVE Connect 2.0 (HTTP API)
+
+Some **SAVE Connect 2.0** units do not expose Modbus TCP. Instead, the unit runs a small web server on **port 80** (the "SystemAir IAM" web interface) that exposes the same registers through a compact HTTP API. This connection type uses that API; no gateway, adapter or wiring is required.
+
+```text
+Home Assistant ── HTTP on port 80 ── Systemair SAVE Connect 2.0 (IAM web server)
+```
+
+**Setup**
+
+1. Open **Settings → Devices & Services → Add integration** and select **Systemair Modbus**.
+2. Choose **Systemair SAVE Connect 2.0 (HTTP API)**.
+3. Enter the connection settings:
+
+| Field | Description |
+|---|---|
+| **IP address / hostname** | The unit's address on your network, for example `192.168.10.65`. IPv6 addresses are entered without brackets (`fd00::1`). |
+| **Port** | `80` (the unit's built-in web server). |
+| **Slave ID** | Keep `1`. The HTTP API is pre-addressed and does not use a Modbus slave ID. |
+| **Password** | The web interface password, if one is set. It is stored in the config entry and sent as optional HTTP Basic authentication; the register API itself does not require it (see the security note below). |
+| **Scan interval (seconds)** | Polling interval. `30` is a sensible default; each poll is a small number of HTTP requests. |
+
+**Model support:** SAVE only. The unit model is read from the unit's `/unit_version` endpoint (for example `SAVE VTR 250`), so the device name is filled in automatically.
+
+**Requirements:** Home Assistant **2026.10** or newer, and network access from Home Assistant to the unit on port 80.
+
+**Security note:** on the tested firmware (IAM SW 1.4.0), the register API (`/mread` and `/mwrite`) is **unauthenticated**. The web interface password is a client-side gate only — it issues no cookie and no token, and the API answers regardless of credentials. Anyone who can reach port 80 can read and write registers. Keep the unit on a **trusted VLAN**, do not expose port 80 to the internet, and treat the web password as a convenience rather than a security control. The integration restricts its own write operations to a fixed allowlist of known-safe registers.
+
+See the **[HTTP API connection guide](docs/modbus-http.md)** for verification steps and troubleshooting.
 
 ---
 
