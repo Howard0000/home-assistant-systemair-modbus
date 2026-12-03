@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .save import RegisterDef
+from .save import RegisterDef, WriteSpec
 
 
 def r(modbus_offset: int) -> int:
@@ -92,6 +92,12 @@ class Cd4Model:
     #   REG_HC_TEMP_SP_DEG PDF 222 -> offset 221, regulation setpoint * 10
     #   REG_HC_TEMP_SP_DEG_STEP PDF 236 -> offset 235, step size * 10
     ADDR_TEMPERATURE_LEVEL_COMMAND = r(206)
+
+    # Write contract (single source), see SaveModel.WRITE_SPECS.
+    WRITE_SPECS: dict[int, WriteSpec] = {
+        ADDR_MANUAL_SPEED_COMMAND: WriteSpec(0, 3, command=True, source="CD4 fan speed 101"),
+        ADDR_TEMPERATURE_LEVEL_COMMAND: WriteSpec(0, 29, command=True, source="REG_HC_TEMP_LVL 207"),
+    }
 
     # Raw registers enabled by default in Home Assistant.
     # Existing keys are intentionally preserved.

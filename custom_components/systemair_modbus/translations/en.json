@@ -537,19 +537,17 @@
       },
       "connection": {
         "title": "Systemair Modbus",
-        "description": "Choose the connection type: Modbus TCP/IP, Modbus RTU (serial), or the Systemair SAVE Connect 2.0 HTTP API.",
+        "description": "Choose the connection type: Modbus TCP/IP, Modbus RTU (serial), or the Systemair SAVE Connect 2.0 HTTP API (experimental).",
         "data": {
           "connection_type": "Connection type"
         }
       },
       "connect2": {
         "title": "Systemair SAVE Connect 2.0",
-        "description": "Configure the Systemair SAVE Connect 2.0 HTTP API.",
+        "description": "Experimental: connect through the HTTP API of a Systemair SAVE Connect 2.0 unit. Enter the IP address of the Connect unit. The API has no password; keep the unit on a trusted network.",
         "data": {
           "host": "IP address / hostname",
           "port": "Port",
-          "slave": "Slave ID",
-          "password": "Password",
           "scan_interval": "Scan interval (seconds)"
         }
       },
@@ -595,8 +593,7 @@
           "scan_interval": "Scan interval (seconds)",
           "restore_legacy_save_ids": "Restore legacy SAVE entity IDs (one-time, backup required)",
           "slave": "Slave ID",
-          "gateway_profile": "Communication profile",
-          "password": "Password"
+          "gateway_profile": "Communication profile"
         }
       }
     },
@@ -610,7 +607,7 @@
       "options": {
         "tcp": "Modbus TCP/IP (network)",
         "aux2": "Modbus RTU (serial)",
-        "connect2": "Systemair SAVE Connect 2.0 (HTTP API)"
+        "connect2": "Systemair SAVE Connect 2.0 (HTTP API, experimental)"
       }
     },
     "gateway_profile": {

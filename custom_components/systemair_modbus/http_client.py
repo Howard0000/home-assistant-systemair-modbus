@@ -33,7 +33,8 @@ from typing import Any
 import aiohttp
 import yarl
 
-from .modbus import SAVE_WRITABLE_ADDRESSES
+from .models.save import SaveModel
+from .write_guard import raw_0_1c, validate_write
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -48,9 +49,8 @@ MB_DISCONNECTED_RETRY_DELAY_S = 2.0
 # before the body is returned).
 MAX_RESPONSE_BYTES = 64 * 1024
 
-# SAVE model-text block start (SaveModel.ADDR_SYSTEM_MODEL_TEXT). Kept local
-# so the count shared with TCP/serial is never changed from this module.
-SAVE_MODEL_TEXT_ADDRESS = 8020
+# SAVE model-text block start (0-based, PDF 8021).
+SAVE_MODEL_TEXT_ADDRESS = SaveModel.ADDR_SYSTEM_MODEL_TEXT
 
 
 class HttpModbusClient:
@@ -60,14 +60,23 @@ class HttpModbusClient:
     coordinator and the entity platforms.
     """
 
-    def __init__(self, host: str, port: int, slave: int, password: str) -> None:
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        session: aiohttp.ClientSession | None = None,
+    ) -> None:
+        """Create the client.
+
+        ``session`` should be Home Assistant's shared session
+        (``async_get_clientsession(hass)``). It is never closed here. Without
+        one, a private session is created and closed in ``async_close``.
+        The HTTP API is pre-addressed and unauthenticated, so there is no
+        slave id and no password.
+        """
         self.host = host
         self.port = int(port)
-        # Kept for interface parity with ModbusTcpClient and for future use.
-        # The HTTP API appears to be pre-addressed (no unit id in the URL), so
-        # the slave id is not sent today.
-        self.slave = int(slave)
-        self._password = str(password or "")
+        self._shared_session = session
         # Build with yarl so a crafted host cannot inject userinfo or a path
         # into the request target.
         self._base_url = yarl.URL.build(
@@ -82,10 +91,10 @@ class HttpModbusClient:
     # ----------------------------
 
     def _ensure_session(self) -> aiohttp.ClientSession:
+        if self._shared_session is not None:
+            return self._shared_session
         if self._session is None or self._session.closed:
-            self._session = aiohttp.ClientSession(
-                timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_S)
-            )
+            self._session = aiohttp.ClientSession()
         return self._session
 
     async def _pace(self) -> None:
@@ -111,23 +120,14 @@ class HttpModbusClient:
                     # validation may close its client while an earlier
                     # instance's request is still finishing.
                     session = self._ensure_session()
-                    # AUTH-STRATEGY: verified not required (IAM SW 1.4.0)
-                    # /mread and /mwrite need no authentication: Basic is
-                    # silently ignored and the web-UI password is a
-                    # client-side JS gate only (no cookie, no token). The
-                    # header below is kept purely for forward compatibility
-                    # and is sent only when a password is configured.
-                    # Replace this block (and only this block) if a future
-                    # firmware introduces a real scheme.
-                    auth = (
-                        aiohttp.BasicAuth("admin", self._password)
-                        if self._password
-                        else None
-                    )
+                    # /mread and /mwrite need no authentication (verified on
+                    # IAM SW 1.4.0; the web-UI password is a client-side gate
+                    # only). If a future firmware adds real authentication,
+                    # it belongs here.
                     async with session.get(
                         str(self._base_url) + path,
-                        auth=auth,
                         allow_redirects=False,
+                        timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_S),
                     ) as response:
                         status = response.status
                         raw = await response.content.read(MAX_RESPONSE_BYTES + 1)
@@ -430,15 +430,9 @@ class HttpModbusClient:
     # ----------------------------
 
     async def write_register(self, address: int, value: int) -> None:
-        """Write one holding register, enforcing the same bounds as TCP."""
-        if type(address) is not int or address not in SAVE_WRITABLE_ADDRESSES:
-            raise ValueError(
-                f"Connect 2.0 HTTP write address not permitted: {address!r}"
-            )
-        if type(value) is not int or not 0 <= value <= 65535:
-            raise ValueError(f"Invalid FC06 unsigned word: {value!r}")
-        if address == 2000 and not 100 <= value <= 300:
-            raise ValueError("Supply-air setpoint must be 10.0–30.0 °C")
+        """Write one holding register; same write contract as TCP and RTU."""
+        # Connect 2.0 is SAVE only.
+        validate_write(SaveModel.model_id, address, value)
 
         # The device has no structured error responses: it can answer OK,
         # ERROR, WRITE TMO, RESPONSE TMO, EMPTY, or MB disconnected. Only an
@@ -452,17 +446,14 @@ class HttpModbusClient:
 
     async def write_0_1c(self, address: int, temp_c: float) -> None:
         """Write a temperature value in 0.1 °C units (e.g. 21.5 °C -> 215)."""
-        value = float(temp_c)
-        raw = round(value * 10.0)
-        if abs(raw / 10.0 - value) > 0.001:
-            raise ValueError("Temperature must use 0.1 °C increments")
-        await self.write_register(address, raw)
+        await self.write_register(address, raw_0_1c(temp_c))
 
     # ----------------------------
     # Client lifecycle
     # ----------------------------
 
     async def async_close(self) -> None:
+        """Close the private session, if any. A shared session is left open."""
         session, self._session = self._session, None
         if session is not None and not session.closed:
             await session.close()

@@ -1,5 +1,7 @@
 # SAVE Connect 2.0 (HTTP API) – connection guide
 
+> **Requires v2.1.0-beta.1 or newer.** **Experimental.** Reading is verified on one SAVE VTR 250 with IAM SW 1.4.0. Writing has not yet been verified on hardware.
+
 **Systemair Modbus for Home Assistant · SAVE**
 
 [← Back to README](../README.md)
@@ -30,14 +32,13 @@ The integration uses this API instead of Modbus TCP or RTU. No RS485 wiring, USB
 - A Systemair **SAVE** unit with a **SAVE Connect 2.0** controller (IAM web interface). The tested unit reports IAM SW `1.4.0`.
 - Home Assistant **2026.10** or newer, with **Systemair Modbus** installed.
 - Network connectivity from Home Assistant to the unit on **port 80**.
-- The unit's web interface password, if one has been configured. It is optional for this connection type.
 
 > **Note:** SAVE and CD4 use different register maps. The HTTP API connection supports **SAVE** only. CD4 controllers are supported over Modbus TCP/IP or RTU.
 
 ## 3. Before you start
 
 1. Open the unit's web interface in a browser, for example `http://192.168.10.65`.
-2. Confirm the page loads and that you can log in. This verifies network access and the password.
+2. Confirm the page loads. This verifies network access.
 3. Note the IP address. A DHCP reservation or static address is recommended so the integration keeps working after a reboot.
 
 ## 4. Add the integration in Home Assistant
@@ -55,11 +56,9 @@ The integration uses this API instead of Modbus TCP or RTU. No RS485 wiring, USB
 |---|---|
 | **IP address / hostname** | The unit's address on your network, for example `192.168.10.65`. IPv6 addresses are entered without brackets (`fd00::1`). |
 | **Port** | `80`. The unit's web server listens on the standard HTTP port. |
-| **Slave ID** | Keep `1`. The HTTP API is pre-addressed and does not use a Modbus slave ID; the value is stored for consistency with the other connection types. |
-| **Password** | The web interface password, if one is set. It is stored in the config entry and sent as optional HTTP Basic authentication. The register API does not require it. |
 | **Scan interval (seconds)** | Polling interval. The default is `30`. Each poll consists of a small number of HTTP requests. |
 
-Select **Submit**. Before creating the entry, the config flow verifies the endpoint is a Systemair unit: it reads `/unit_version` and requires a non-empty `MB Model`, falling back to checking that the supply-air setpoint register (2000) holds a plausible 10.0-30.0 °C value. If the unit cannot be reached, Home Assistant shows **Failed to connect**.
+Select **Submit**. Before creating the entry, the config flow verifies the endpoint is a Systemair unit: it reads `/unit_version` and requires a non-empty `MB Model`, falling back to checking that the supply-air setpoint register (2000) holds a valid 12.0–30.0 °C value (REG_TC_SP 120..300). If the unit cannot be reached, Home Assistant shows **Failed to connect**.
 
 ## 5. Verify communication
 
@@ -107,7 +106,7 @@ Consequences:
 - Do not expose port 80 to the internet or to guest networks.
 - Treat the web interface password as a convenience, not a security control.
 
-The integration restricts its own write operations to a fixed allowlist of known-safe registers, but this protects only against mistakes in the integration, not against other clients on the network.
+The integration asks for no password, and only writes registers and values listed in its write contract (`write_guard.py`), but this protects only against mistakes in the integration, not against other clients on the network.
 
 ## 7. Troubleshooting
 

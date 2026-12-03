@@ -72,6 +72,19 @@ Ved usikkerhet, kontakt kvalifisert fagperson.
 
 ------------------------------------------------------------------------
 
+## Kommer i v2.1.0 – beta tilgjengelig
+
+Disse endringene finnes i **v2.1.0-beta.1**. Den stabile versjonen er fortsatt 2.0.0.
+
+- **SAVE Connect 2.0 (eksperimentell):** tilkobling via aggregatets lokale HTTP-API, uten Modbus TCP.
+- **Filter byttet** nullstiller nå filtertimeren.
+- Justerbare innstillinger følger Systemairs dokumenterte grenser. Verdier aggregatet ville ignorert, avvises med en feilmelding.
+- Riktig status for filteralarm når alarmen er kvittert, men fortsatt aktiv.
+- Tilluftssetpunkt 12–30 °C.
+- Krever Home Assistant **2026.10** eller nyere.
+
+Se [CHANGELOG.md](CHANGELOG.md) for detaljer.
+
 ## Nytt i v2.0.0
 
 - Automatisk modellidentifikasjon for SAVE og CD4, med modellnavn i enhetsinformasjonen når tilgjengelig.
@@ -253,7 +266,7 @@ Home Assistant ved bruk av entiteter fra denne integrasjonen.
 
 ### Krav
 
-- Home Assistant **2024.6** eller nyere (kravet i tidligere README; kontroller mot aktuell release)
+- Home Assistant **2026.10** eller nyere
 - Et Systemair SAVE- eller CD4-aggregat med kompatibel Modbus-tilgang
 - HACS for anbefalt installasjonsmetode
 - En kompatibel TCP/IP-gateway eller RTU-serieforbindelse
@@ -273,8 +286,23 @@ Home Assistant ved bruk av entiteter fra denne integrasjonen.
 |---|---|---|
 | Modbus TCP/IP | **[TCP/IP – norsk](docs/modbus-tcp.no.md)** · [English](docs/modbus-tcp.md) | Elfin EW11, Systemair SAVE Connect |
 | Modbus RTU | **[RTU – norsk](docs/modbus-rtu.no.md)** · [English](docs/modbus-rtu.md) | Home Assistant Connect AUX-2 med USB–RS485-adapter |
+| SAVE Connect 2.0 (HTTP-API) | **[HTTP-API – English](docs/modbus-http.md)** | Systemair SAVE Connect 2.0 med IAM-firmware 1.4.x |
 
-Begge veiledningene dekker fysisk tilkobling, konfigurering i Home Assistant og feilsøking. **AUX-2 krever en ekstern USB–RS485-adapter i AUX-2 sin USB-port** for tilkobling til RS485 A/B på aggregatet.
+Veiledningene for TCP/IP og RTU dekker fysisk tilkobling, konfigurering i Home Assistant og feilsøking. **AUX-2 krever en ekstern USB–RS485-adapter i AUX-2 sin USB-port** for tilkobling til RS485 A/B på aggregatet.
+
+### 🌐 Systemair SAVE Connect 2.0 (HTTP-API) – eksperimentell
+
+> **Krever v2.1.0-beta.1 eller nyere.**
+>
+> **Eksperimentell.** Lesing er verifisert på én SAVE VTR 250 med IAM SW 1.4.0. Skriving er ennå ikke verifisert på maskinvare. Tilbakemeldinger tas gjerne imot i issues.
+
+Noen **SAVE Connect 2.0**-enheter har ikke Modbus TCP. Enheten har i stedet en liten webserver på **port 80** med et HTTP-API som gir tilgang til de samme registrene. Denne tilkoblingstypen bruker det API-et, så det trengs verken gateway, adapter eller kabling.
+
+**Oppsett:** Velg **Systemair SAVE Connect 2.0 (HTTP-API, eksperimentell)** når du legger til integrasjonen, og oppgi IP-adresse, port (`80`) og oppdateringsintervall. Bare SAVE støttes.
+
+**Sikkerhet:** API-et har ikke passord. Alle som når port 80 på enheten, kan lese og skrive registre. Hold enheten på et nettverk du stoler på, og eksponer aldri port 80 mot internett. Integrasjonen skriver bare registre og verdier som står i skrivekontrakten.
+
+Se **[veiledningen for HTTP-API](docs/modbus-http.md)** (engelsk) for verifisering og feilsøking.
 
 ---
 
@@ -300,6 +328,9 @@ Ved gjenoppretting av tidligere ID-er kan Recorder gi advarsler dersom det aller
     → der full stopp ikke er tilgjengelig brukes lavest mulige
     viftehastighet
 -   Tilgjengelige funksjoner avhenger av modell og konfigurasjon
+-   Justerbare innstillinger følger Systemairs dokumenterte grenser;
+    start- og sluttime for frikjøling godtar bare 0–8 og 21–23
+-   Skriving av temperaturer forutsetter at panelet er satt til °C
 
 ## 🙏 Takk / bidragsytere
 
@@ -327,6 +358,14 @@ og har verifisert toveis temperaturstyring, Manual summer / Av, de
 varmeelementavhengige temperaturområdene 12–22 °C og 15–19 °C,
 varmegjenvinningsstatus, elektrisk ettervarmestatus, viftestyring og
 generell CD4-oppførsel.
+
+Spesiell takk til [**technot80**](https://github.com/technot80) for
+sikrere skriving over Modbus TCP og tilkoblingen via HTTP-API-et i
+SAVE Connect 2.0.
+
+Spesiell takk til [**francisrath**](https://github.com/francisrath) for
+registerfunn som rettet filternullstillingen, alarmstatusene og
+setpunktgrensene.
 
 En AI-assistent har blitt brukt til støtte i feilsøking, refaktorering
 og dokumentasjonsforbedringer under utviklingen.

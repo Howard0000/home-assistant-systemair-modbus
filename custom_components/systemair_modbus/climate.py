@@ -312,8 +312,11 @@ class SystemairVTRClimate(SystemairBaseEntity, ClimateEntity):
 
         self._attr_unique_id = f"{entry.entry_id}_climate"
 
-        self._attr_min_temp = 10.0
-        self._attr_max_temp = 30.0
+        # REG_TC_SP limits from the model write contract (12.0–30.0 °C).
+        # Lower values are silently ignored by the controller.
+        setpoint_spec = model.WRITE_SPECS[model.ADDR_SUPPLY_AIR_SETPOINT_0_1C]
+        self._attr_min_temp = setpoint_spec.native_min
+        self._attr_max_temp = setpoint_spec.native_max
         self._attr_target_temperature_step = 0.5
 
         self._attr_preset_modes = list(PRESET_TO_COMMAND_MODE.keys())

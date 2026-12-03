@@ -11,6 +11,7 @@ from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN
 from .entity import SystemairBaseEntity
+from .models.save import ALARM_ACTIVE_STATES
 
 
 async def async_setup_entry(
@@ -93,6 +94,7 @@ async def async_setup_entry(
                 "filter_alarm",
                 "filter_alarm",
                 "mdi:air-filter",
+                on_values=ALARM_ACTIVE_STATES,
             ),
             BoolFromRegister(
                 entry,
@@ -100,6 +102,7 @@ async def async_setup_entry(
                 "filter_warning_alarm",
                 "filter_warning_alarm",
                 "mdi:air-filter",
+                on_values=ALARM_ACTIVE_STATES,
             ),
             FreeCoolingActive(entry, coordinator),
             BoolFromRegister(
@@ -155,9 +158,11 @@ class BoolFromRegister(SystemairBaseEntity, BinarySensorEntity):
         device_class: BinarySensorDeviceClass | None = None,
         entity_category: EntityCategory | None = None,
         enabled_default: bool = True,
+        on_values: frozenset[int] = frozenset({1}),
     ) -> None:
         super().__init__(entry, coordinator)
         self._source_key = source_key
+        self._on_values = on_values
         self._attr_unique_id = f"{entry.entry_id}_{source_key}_bin"
         self._attr_translation_key = translation_key
         self._attr_icon = icon
@@ -173,7 +178,7 @@ class BoolFromRegister(SystemairBaseEntity, BinarySensorEntity):
         if raw is None:
             return None
         try:
-            return int(float(raw)) == 1
+            return int(float(raw)) in self._on_values
         except (TypeError, ValueError):
             return None
 
