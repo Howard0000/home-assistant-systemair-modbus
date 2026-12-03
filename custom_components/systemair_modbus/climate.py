@@ -338,9 +338,7 @@ class SystemairVTRClimate(SystemairBaseEntity, ClimateEntity):
             return default
 
     def _stop_allowed(self) -> bool:
-        # key from old unique_id: save_fan_manual_stop_allowed_reg
-        # Internal key becomes fan_manual_stop_allowed_reg
-        allowed = self._get_int("fan_manual_stop_allowed_reg", 1)
+        allowed = self._get_int("fan_manual_stop_allowed_register", 1)
         return allowed == 1
 
     @property

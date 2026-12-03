@@ -114,6 +114,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         port=port,
         slave=int(slave),
         gateway_profile=gateway_profile,  # NEW
+        model_id=model_id,
     )
     coordinator = SystemairCoordinator(
         hass,

@@ -135,6 +135,7 @@ class SaveModel:
         "High": 4,
     }
     MANUAL_SPEED_OPTIONS_INV: dict[int, str] = {v: k for k, v in MANUAL_SPEED_OPTIONS.items()}
+    MANUAL_SPEED_STOP_OPTION = "Stop"
 
     # Free cooling minimum fan speed uses the same discrete speed steps as manual speed.
     # Free cooling uses its own speed scale in the SAVE Modbus map:

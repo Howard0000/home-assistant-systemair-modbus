@@ -84,11 +84,11 @@ class ManualSpeedSelect(SystemairBaseEntity, SelectEntity):
 
         options = list(model.MANUAL_SPEED_OPTIONS.keys())
 
-        # CD4 can be configured to disallow manual fan stop. Do not expose
+        # Units can be configured to disallow manual fan stop. Do not expose
         # "Stop" in that case; Home Assistant should only offer operations
         # that the physical controller actually supports.
-        if getattr(model, "model_id", None) == "legacy_cd4" and not self._stop_allowed():
-            stop_option = getattr(model, "MANUAL_SPEED_STOP_OPTION", "stop")
+        if not self._stop_allowed():
+            stop_option = getattr(model, "MANUAL_SPEED_STOP_OPTION", "Stop")
             options = [option for option in options if option != stop_option]
 
         self._attr_options = options
@@ -119,10 +119,9 @@ class ManualSpeedSelect(SystemairBaseEntity, SelectEntity):
         if option not in self._model.MANUAL_SPEED_OPTIONS:
             raise HomeAssistantError("Invalid option")
 
-        if getattr(self._model, "model_id", None) == "legacy_cd4":
-            stop_option = getattr(self._model, "MANUAL_SPEED_STOP_OPTION", "Stop")
-            if option == stop_option and not self._stop_allowed():
-                raise HomeAssistantError("Manual fan stop is not allowed by this CD4 unit")
+        stop_option = getattr(self._model, "MANUAL_SPEED_STOP_OPTION", "Stop")
+        if option == stop_option and not self._stop_allowed():
+            raise HomeAssistantError("Manual fan stop is not allowed by this unit")
 
         await self._client.write_register(
             self._model.ADDR_MANUAL_SPEED_COMMAND,
