@@ -24,6 +24,8 @@ import inspect
 
 from pymodbus.client import AsyncModbusTcpClient
 
+from .write_guard import raw_0_1c, validate_write
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -72,15 +74,6 @@ PROFILE_CONFIG: dict[str, dict[str, Any]] = {
     },
 }
 
-# Exact write targets used by the entity platforms. Mirrors the RTU transport
-# in serial_transport.py so that TCP and RTU enforce the same contract: no
-# arbitrary register address and no out-of-range value.
-SAVE_WRITABLE_ADDRESSES = frozenset({
-    1100, 1101, 1102, 1103, 1104, 1130, 1161,
-    2000, 2503, 2504, 4100, 4101, 4102, 4103, 4104,
-    4105, 4106, 4107, 4108, 4111, 4112, 7000, 7001, 7002,
-})
-CD4_WRITABLE_ADDRESSES = frozenset({100, 206})
 
 
 async def _safe_client_close(client: AsyncModbusTcpClient | None) -> None:
@@ -692,26 +685,8 @@ class ModbusTcpClient:
 
         return results
 
-    def _validate_write(self, address: int, value: int) -> None:
-        """Reject writes outside the model's known, safe control surface."""
-        allowed = (
-            CD4_WRITABLE_ADDRESSES
-            if self.model_id == "legacy_cd4"
-            else SAVE_WRITABLE_ADDRESSES
-        )
-        if type(address) is not int or address not in allowed:
-            raise ValueError(f"Modbus TCP write address not permitted: {address!r}")
-        if type(value) is not int or not 0 <= value <= 65535:
-            raise ValueError(f"Invalid FC06 unsigned word: {value!r}")
-        if self.model_id == "legacy_cd4" and address == 100 and not 0 <= value <= 3:
-            raise ValueError("CD4 fan-speed command must be 0–3")
-        if self.model_id == "legacy_cd4" and address == 206 and not 0 <= value <= 29:
-            raise ValueError("CD4 temperature-level command must be 0–29")
-        if self.model_id == "save" and address == 2000 and not 100 <= value <= 300:
-            raise ValueError("Supply-air setpoint must be 10.0–30.0 °C")
-
     async def write_register(self, address: int, value: int) -> None:
-        self._validate_write(address, value)
+        validate_write(self.model_id, address, value)
         # Ensure worker exists early (SAVE Connect only)
         await self._ensure_queue_worker()
 
@@ -724,8 +699,5 @@ class ModbusTcpClient:
 
         Some SAVE registers use 0.1°C scaling.
         """
-        value = float(temp_c)
-        raw = round(value * 10.0)
-        if abs(raw / 10.0 - value) > 0.001:
-            raise ValueError("Temperature must use 0.1 °C increments")
+        raw = raw_0_1c(temp_c)
         await self.write_register(address, raw)

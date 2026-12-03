@@ -4,6 +4,8 @@ import asyncio
 from modbus_connection import ModbusSerialParams
 from homeassistant.components.modbus import async_get_unit
 
+from .write_guard import is_command, raw_0_1c, validate_write
+
 class SerialModbusTransport:
     """Serialize RTU reads and validated, allowlisted writes."""
     def __init__(self, hass, entry):
@@ -17,46 +19,22 @@ class SerialModbusTransport:
         self._io_lock = asyncio.Lock()
         self._model_id = entry.data.get("model", "save")
 
-    # Exact write targets used by the existing SAVE entity platforms.
-    # No arbitrary Modbus writes are exposed by this transport.
-    _WRITABLE = frozenset({
-        1100, 1101, 1102, 1103, 1104, 1130, 1161,
-        2000, 2503, 2504, 4100, 4101, 4102, 4103, 4104,
-        4105, 4106, 4107, 4108, 4111, 4112, 7000, 7001, 7002,
-    })
-    # CD4 writes: manual fan-speed command (100), temperature level (206).
-    _CD4_WRITABLE = frozenset({100, 206})
-    _COMMAND_ADDRESSES = frozenset({1130, 1161, 7001, 7002, 100, 206})
-
     async def write_register(self, address: int, value: int) -> None:
-        """FC06, serialized with reads; allow only known SAVE control addresses."""
-        allowed = self._CD4_WRITABLE if self._model_id == "legacy_cd4" else self._WRITABLE
-        if type(address) is not int or address not in allowed:
-            raise ValueError(f"Modbus RTU write address not permitted: {address!r}")
-        if type(value) is not int or not 0 <= value <= 65535:
-            raise ValueError(f"Invalid FC06 unsigned word: {value!r}")
-        if self._model_id == "legacy_cd4" and address == 100 and not 0 <= value <= 3:
-            raise ValueError("CD4 fan-speed command must be 0–3")
-        if self._model_id == "legacy_cd4" and address == 206 and not 0 <= value <= 29:
-            raise ValueError("CD4 temperature-level command must be 0–29")
-        if self._model_id == "save" and address == 2000 and not 100 <= value <= 300:
-            raise ValueError("Supply-air setpoint must be 10.0–30.0 °C")
+        """FC06, serialized with reads; only writes allowed by the model write contract."""
+        validate_write(self._model_id, address, value)
         async with self._io_lock:
             response = await self._unit.write_register(address, value)
             if response is False or (hasattr(response, "isError") and response.isError()):
                 raise RuntimeError(f"Modbus RTU FC06 failed at {address}: {response!r}")
             # Command registers may change asynchronously and are not expected to echo.
-            if address not in self._COMMAND_ADDRESSES:
+            if not is_command(self._model_id, address):
                 verify = await self._unit.read_holding_registers(address, 1)
                 if (not isinstance(verify, (list, tuple)) or len(verify) != 1
                         or int(verify[0]) != value):
                     raise RuntimeError(f"Modbus RTU readback mismatch at {address}: expected {value}, got {verify!r}")
 
     async def write_0_1c(self, address: int, value: float) -> None:
-        raw = round(value * 10)
-        if abs(raw / 10 - value) > 0.001:
-            raise ValueError("Temperature must use 0.1 °C increments")
-        await self.write_register(address, raw)
+        await self.write_register(address, raw_0_1c(value))
 
     async def read_ascii_registers(self, address: int, count: int) -> str | None:
         """Read SAVE model text using the same decoding rules as TCP.

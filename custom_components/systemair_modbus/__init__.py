@@ -16,7 +16,6 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_MODEL,
     CONF_UNIT_MODEL,
-    CONF_PASSWORD,
     CONNECTION_TYPE_CONNECT2,
     # NEW:
     CONF_GATEWAY_PROFILE,
@@ -25,6 +24,8 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     UNIT_MODEL_QV_MAX,
 )
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
 from .coordinator import SystemairCoordinator
 from .http_client import HttpModbusClient
 from .modbus import ModbusTcpClient
@@ -92,8 +93,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # SAVE Connect 2.0 web API over HTTP (no Modbus TCP on the device).
         host = entry.data[CONF_HOST]
         port = entry.data[CONF_PORT]
-        slave = entry.options.get(CONF_SLAVE, entry.data.get(CONF_SLAVE, DEFAULT_SLAVE))
-        password = entry.options.get(CONF_PASSWORD, entry.data.get(CONF_PASSWORD, ""))
         scan_interval = entry.options.get(
             CONF_SCAN_INTERVAL,
             entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
@@ -102,8 +101,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         client = HttpModbusClient(
             host=host,
             port=int(port),
-            slave=int(slave),
-            password=password,
+            session=async_get_clientsession(hass),
         )
         coordinator = SystemairCoordinator(
             hass,

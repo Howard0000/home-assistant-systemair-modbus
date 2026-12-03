@@ -5,6 +5,68 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0-beta.1] – unreleased
+
+### Added
+
+- **SAVE Connect 2.0 (experimental):** New connection type using the unit's local HTTP API (`/mread`, `/mwrite`) for SAVE Connect 2.0 units without Modbus TCP. Reading is verified on a SAVE VTR 250 (IAM SW 1.4.0); writing is not yet verified on hardware. Contributed by @technot80 (#106), adapted to the shared write contract.
+- **All transports:** One shared write contract (`write_guard.py` and `WRITE_SPECS` per model) used by Modbus TCP, Modbus RTU and the HTTP API. It defines which registers may be written, the allowed values, and which registers are commands.
+
+### Fixed
+
+- **SAVE:** *Filter replaced* now restarts the filter timer. It writes the filter period (register 7000) back unchanged, as the control panel does. Registers 7001/7002 are read-only in practice (#107).
+- **SAVE:** Filter alarm and filter warning are now shown as active for alarm state 3 (acknowledged but still active), not only state 1 (#107).
+- **SAVE:** Supply-air setpoint minimum corrected from 10.0 °C to 12.0 °C (REG_TC_SP 120–300) in the climate entity, the number entity and all transports. Lower values were silently ignored by the unit (#107).
+- **SAVE:** Fan stop capability (register 1352) was read with the wrong key, so *Off* was always offered. Fixed (#105, @technot80).
+- **Modbus TCP:** Writes are now validated like Modbus RTU; unknown registers and out-of-range values are rejected before anything is sent (#105, @technot80).
+- **SAVE:** Unit model name is read from 20 registers (8020–8039) instead of 10, so longer model names are not cut off (#107).
+- **Device information:** Removed use of the deprecated `DeviceInfo` dict copy that would stop working in Home Assistant 2027.12.
+- **Installation:** Minimum Home Assistant version corrected to 2026.10 in `hacs.json` (was 2024.6, which could not load the integration).
+
+### Changed
+
+- **SAVE:** Adjustable settings now follow Systemair's documented limits. Values the unit would ignore are rejected with an error message instead of appearing to be saved:
+
+  | Setting | Before | Now |
+  |---|---|---|
+  | Holiday duration | 0–365 d | 1–365 d |
+  | Away duration | 0–720 h | 1–72 h |
+  | Refresh duration | 0–120 min | 1–240 min |
+  | Crowded (party) duration | 0–72 h | 1–8 h |
+  | Filter period | 1–36 months | 3–15 months |
+  | Free cooling day min. / room cancel temperature | 5–30 °C | 12–30 °C |
+  | Free cooling night high / low limit | 5–30 °C | 7–30 °C |
+  | Free cooling start / end hour | 0–23 | 0–8 and 21–23 |
+  | Supply-air setpoint | 10–30 °C | 12–30 °C |
+
+- **SAVE:** When manual fan stop is not allowed on the unit (register 1352 = 0), *Off* is no longer offered in the climate entity and *Stop* is no longer offered in the manual fan speed select. Automations that call `climate.set_hvac_mode: off` on such units no longer have an effect; they also had no effect before.
+- **Configuration:** Connection type and communication profile are shown in the user's language again.
+- **Polling errors:** Communication errors during polling are logged as one clear message instead of a full traceback (#106).
+
+### Compatibility
+
+- Entity unique IDs and entity IDs are unchanged.
+- Requires Home Assistant 2026.10 or newer.
+- Existing Modbus TCP/IP and Modbus RTU configurations are unchanged.
+
+### Tested
+
+- SAVE VTR500 – Modbus TCP/IP via EW11: setup, all adjustable limits, valid and invalid writes, filter replaced, mode, manual speed, Eco.
+- SAVE VTR500 – unit model name over 20 registers (Modbus TCP).
+- Configuration flow in Norwegian, including SAVE Connect 2.0.
+- SAVE Connect 2.0: reading on SAVE VTR 250 (IAM SW 1.4.0) by @technot80.
+
+### Known limitations
+
+- SAVE Connect 2.0 writing is not yet verified on hardware.
+- Free cooling start/end hour is shown as 0–23; hours 9–20 are rejected with an error.
+- Units with the control panel set to °F are not supported for temperature writes.
+
+### Thanks
+
+- @technot80 for #105 and #106.
+- @francisrath for the register findings in #107.
+
 ## [2.0.0] – 2026-11-25
 
 ### Added

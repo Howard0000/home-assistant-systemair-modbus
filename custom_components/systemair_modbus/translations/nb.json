@@ -544,13 +544,11 @@
       },
       "connect2": {
         "title": "Systemair SAVE Connect 2.0",
-        "description": "Configure the Systemair SAVE Connect 2.0 HTTP API.",
+        "description": "Eksperimentelt: koble til via HTTP-API-et på en Systemair SAVE Connect 2.0-enhet. Oppgi IP-adressen til Connect-enheten. API-et har ikke passord, så enheten bør stå på et nettverk du stoler på.",
         "data": {
-          "host": "IP address / hostname",
+          "host": "IP-adresse / vertsnavn",
           "port": "Port",
-          "slave": "Slave ID",
-          "password": "Password",
-          "scan_interval": "Scan interval (seconds)"
+          "scan_interval": "Oppdateringsintervall (sekunder)"
         }
       },
       "tcp": {
@@ -580,7 +578,7 @@
     },
     "error": {
       "cannot_connect": "Kunne ikke koble til. Kontroller tilkoblingsinnstillingene og Modbus-adressen.",
-      "invalid_host": "Invalid IP address or hostname.",
+      "invalid_host": "Ugyldig IP-adresse eller vertsnavn.",
       "unknown": "Uventet feil."
     },
     "abort": {
@@ -595,8 +593,7 @@
           "scan_interval": "Oppdateringsintervall (sekunder)",
           "restore_legacy_save_ids": "Gjenopprett gamle SAVE-entitets-ID-er (engangsoperasjon, krever sikkerhetskopi)",
           "slave": "Slave-ID",
-          "gateway_profile": "Kommunikasjonsprofil",
-          "password": "Password"
+          "gateway_profile": "Kommunikasjonsprofil"
         }
       }
     },
@@ -610,7 +607,7 @@
       "options": {
         "tcp": "Modbus TCP/IP (nettverk)",
         "aux2": "Modbus RTU (seriell)",
-        "connect2": "Systemair SAVE Connect 2.0 (HTTP API)"
+        "connect2": "Systemair SAVE Connect 2.0 (HTTP-API, eksperimentell)"
       }
     },
     "gateway_profile": {

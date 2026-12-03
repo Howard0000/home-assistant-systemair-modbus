@@ -139,28 +139,40 @@ class StopButton(_BaseActionButton):
 
 
 class FilterReplacedButton(_BaseActionButton):
-    """Reset filter timer (as if user pressed 'Filter replaced' on the unit).
+    """Reset the filter timer, exactly like 'Filter replaced' on the control panel.
 
-    This resets the internal counter used to calculate remaining filter time.
     Addresses are 0-based (PDF - 1), same as the rest of the integration.
 
-    - filter replacement counter: 7001/7002 (low/high 16-bit) => uint32 seconds/counter
+    The controller restarts the filter timer and clears the filter warning
+    whenever REG_FILTER_PERIOD (PDF 7001 / code 7000) is written, also when the
+    value is unchanged. The panel does exactly this: it writes the current
+    period back. REG_FILTER_REPLACEMENT_TIME_L/H (code 7001/7002) is read-only
+    in practice; writes are accepted but ignored (issue #107).
     """
     _attr_translation_key = "filter_replaced"
     _attr_icon = "mdi:air-filter"
-
-    _ADDR_FILTER_REPLACEMENT_TIME_L = 7001
-    _ADDR_FILTER_REPLACEMENT_TIME_H = 7002
 
     def __init__(self, entry: ConfigEntry, coordinator, client, model) -> None:
         super().__init__(entry, coordinator, client, model)
         self._attr_unique_id = f"{entry.entry_id}_btn_filter_replaced"
 
     async def async_press(self) -> None:
+        raw = (self.coordinator.data or {}).get("filter_replacement_period")
         try:
-            # Reset counter to 0 (low/high)
-            await self._client.write_register(self._ADDR_FILTER_REPLACEMENT_TIME_L, 0)
-            await self._client.write_register(self._ADDR_FILTER_REPLACEMENT_TIME_H, 0)
+            period = int(float(raw))
+        except (TypeError, ValueError):
+            raise HomeAssistantError(
+                "Filter replaced failed: current filter period is not available yet"
+            ) from None
+        address = self._model.ADDR_FILTER_REPLACEMENT_PERIOD
+        if not self._model.WRITE_SPECS[address].accepts(period):
+            raise HomeAssistantError(
+                f"Filter replaced failed: unexpected filter period {period}"
+            )
+
+        try:
+            # Write the unchanged period back; this restarts the filter timer.
+            await self._client.write_register(address, period)
         except Exception as err:
             _LOGGER.warning("Filter replaced failed: %s", err)
             raise HomeAssistantError(f"Filter replaced failed: {err}") from err

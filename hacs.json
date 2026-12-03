@@ -2,5 +2,5 @@
   "name": "Systemair Modbus",
   "content_in_root": false,
   "country": ["NO", "SE", "DK", "DE", "GB", "NL"],
-  "homeassistant": "2024.6.0"
+  "homeassistant": "2026.10.0"
 }

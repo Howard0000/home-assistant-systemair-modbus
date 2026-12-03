@@ -73,6 +73,19 @@ If in doubt, consult a qualified technician.
 
 ------------------------------------------------------------------------
 
+## Coming in v2.1.0 – beta available
+
+These changes are available in **v2.1.0-beta.1**. The stable version is still 2.0.0.
+
+- **SAVE Connect 2.0 (experimental):** connect through the unit's local HTTP API, without Modbus TCP.
+- **Filter replaced** now restarts the filter timer.
+- Adjustable settings follow Systemair's documented limits; values the unit would ignore are rejected with an error message.
+- Correct filter alarm status when an alarm is acknowledged but still active.
+- Supply-air setpoint 12–30 °C.
+- Requires Home Assistant **2026.10** or newer.
+
+See [CHANGELOG.md](CHANGELOG.md) for details.
+
 ## New in v2.0.0
 
 - Automatic model identification for SAVE and CD4, with model names in device information when available.
@@ -263,8 +276,6 @@ Assistant using entities provided by this integration.
 - HACS for the recommended installation method
 - A compatible TCP/IP gateway, an RTU serial connection, or a SAVE Connect 2.0 unit reachable over the network
 
-> **Home Assistant version:** the component imports `modbus_connection` from Home Assistant's Modbus integration, which is available from **2026.10**. `hacs.json` and earlier revisions of this README still list 2024.6; that figure is stale.
-
 ### Install the integration
 
 1. Open **HACS → Integrations**.
@@ -284,7 +295,11 @@ Assistant using entities provided by this integration.
 
 The TCP/IP and RTU guides cover physical wiring, Home Assistant configuration and troubleshooting. **AUX-2 requires an external USB-to-RS485 adapter connected to its USB port** to connect to the ventilation unit's RS485 A/B terminals.
 
-### 🌐 Systemair SAVE Connect 2.0 (HTTP API)
+### 🌐 Systemair SAVE Connect 2.0 (HTTP API) – experimental
+
+> **Requires v2.1.0-beta.1 or newer.**
+>
+> **Experimental.** Reading is verified on one SAVE VTR 250 with IAM SW 1.4.0. Writing has not yet been verified on hardware. Feedback is welcome in the issues.
 
 Some **SAVE Connect 2.0** units do not expose Modbus TCP. Instead, the unit runs a small web server on **port 80** (the "SystemAir IAM" web interface) that exposes the same registers through a compact HTTP API. This connection type uses that API; no gateway, adapter or wiring is required.
 
@@ -302,15 +317,13 @@ Home Assistant ── HTTP on port 80 ── Systemair SAVE Connect 2.0 (IAM web
 |---|---|
 | **IP address / hostname** | The unit's address on your network, for example `192.168.10.65`. IPv6 addresses are entered without brackets (`fd00::1`). |
 | **Port** | `80` (the unit's built-in web server). |
-| **Slave ID** | Keep `1`. The HTTP API is pre-addressed and does not use a Modbus slave ID. |
-| **Password** | The web interface password, if one is set. It is stored in the config entry and sent as optional HTTP Basic authentication; the register API itself does not require it (see the security note below). |
 | **Scan interval (seconds)** | Polling interval. `30` is a sensible default; each poll is a small number of HTTP requests. |
 
 **Model support:** SAVE only. The unit model is read from the unit's `/unit_version` endpoint (for example `SAVE VTR 250`), so the device name is filled in automatically.
 
 **Requirements:** Home Assistant **2026.10** or newer, and network access from Home Assistant to the unit on port 80.
 
-**Security note:** on the tested firmware (IAM SW 1.4.0), the register API (`/mread` and `/mwrite`) is **unauthenticated**. The web interface password is a client-side gate only — it issues no cookie and no token, and the API answers regardless of credentials. Anyone who can reach port 80 can read and write registers. Keep the unit on a **trusted VLAN**, do not expose port 80 to the internet, and treat the web password as a convenience rather than a security control. The integration restricts its own write operations to a fixed allowlist of known-safe registers.
+**Security note:** on the tested firmware (IAM SW 1.4.0), the register API (`/mread` and `/mwrite`) is **unauthenticated**. The web interface password is a client-side gate only — it issues no cookie and no token, and the API answers regardless of credentials. Anyone who can reach port 80 can read and write registers. Keep the unit on a **trusted VLAN**, do not expose port 80 to the internet, and treat the web password as a convenience rather than a security control. The integration therefore asks for no password, and only writes registers and values listed in its write contract.
 
 See the **[HTTP API connection guide](docs/modbus-http.md)** for verification steps and troubleshooting.
 
@@ -338,6 +351,9 @@ When restoring earlier IDs, Recorder may report warnings if history already exis
     → where full stop is unavailable, the lowest possible fan speed is
     used
 -   Available features depend on unit model and configuration
+-   Adjustable settings follow Systemair's documented limits; the free
+    cooling start/end hour accepts 0–8 and 21–23 only
+-   Temperature writes assume the control panel is set to °C
 
 ## 🙏 Acknowledgements
 
@@ -364,6 +380,13 @@ His testing was a major contribution to the v1.3.0 CD4 implementation and
 verified bidirectional temperature control, Manual summer / Off behaviour,
 heater-dependent 12--22 °C and 15--19 °C temperature ranges, heat-recovery
 status, electrical reheater status, fan control and general CD4 behaviour.
+
+Special thanks to [**technot80**](https://github.com/technot80) for
+safer Modbus TCP writes and the SAVE Connect 2.0 HTTP API connection.
+
+Special thanks to [**francisrath**](https://github.com/francisrath) for
+register findings that corrected the filter reset, alarm states and
+setpoint limits.
 
 An AI assistant has been used to support troubleshooting, refactoring,
 and documentation improvements during development.

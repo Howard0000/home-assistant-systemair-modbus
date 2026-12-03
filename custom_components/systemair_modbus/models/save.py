@@ -7,6 +7,50 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+# SAVE alarm status registers (e.g. REG_ALARM_FILTER_ALARM, PDF 15142 / code 15141):
+# 0 = inactive, 1 = active, 2 = delay counter running, 3 = acknowledged but still active.
+ALARM_ACTIVE_STATES = frozenset({1, 3})
+
+
+# Free cooling start/end hour: the controller only accepts the night window
+# 21..23 and 0..8 (REG_FREE_COOLING_START_TIME_H documents 21..8; issue #107
+# confirms the same for start and end).
+FREE_COOLING_HOURS = frozenset({*range(0, 9), *range(21, 24)})
+
+
+@dataclass(frozen=True)
+class WriteSpec:
+    """Write contract for one holding register, in raw (on-the-wire) units.
+
+    This is the single source for:
+    - which addresses a transport may write (TCP, RTU and later HTTP),
+    - the allowed raw range and optional discrete values,
+    - whether the register is a command (changes by itself, no readback),
+    - the min/max shown by the Home Assistant entities (raw * scale).
+
+    Addresses are 0-based (PDF number - 1), like the rest of the integration.
+    """
+
+    raw_min: int
+    raw_max: int
+    scale: float = 1.0
+    allowed: frozenset[int] | None = None
+    command: bool = False
+    source: str = ""
+
+    def accepts(self, raw: int) -> bool:
+        if not self.raw_min <= raw <= self.raw_max:
+            return False
+        return self.allowed is None or raw in self.allowed
+
+    @property
+    def native_min(self) -> float:
+        return round(self.raw_min * self.scale, 3)
+
+    @property
+    def native_max(self) -> float:
+        return round(self.raw_max * self.scale, 3)
+
 
 @dataclass(frozen=True)
 class RegisterDef:
@@ -30,7 +74,7 @@ class SaveModel:
     # Verified on SAVE VTR500 using FC03: one ASCII character per register.
     # Read separately at startup, not through the numeric REGISTERS map.
     ADDR_SYSTEM_MODEL_TEXT = 8020
-    SYSTEM_MODEL_TEXT_REGISTER_COUNT = 10
+    SYSTEM_MODEL_TEXT_REGISTER_COUNT = 20
 
     @classmethod
     def device_model_name(cls, raw_value: Any) -> str:
@@ -81,6 +125,41 @@ class SaveModel:
     ADDR_FREE_COOLING_MIN_SAF = 4111
     ADDR_FREE_COOLING_MIN_EAF = 4112
     ADDR_FILTER_REPLACEMENT_PERIOD = 7000
+
+    # ------------------------------------------------------------------
+    # Write contract (single source). Ranges from Systemair
+    # SAVE_MODBUS_VARIABLE_LIST REV36 and QUICK-GUIDE 2025-09 (PDF number in
+    # `source`; key = 0-based code address). Writes outside these are
+    # silently ignored by the controller, so they are rejected up front.
+    # ------------------------------------------------------------------
+    WRITE_SPECS: dict[int, WriteSpec] = {
+        ADDR_HOLIDAY_DURATION_DAYS: WriteSpec(1, 365, source="REG_USERMODE_HOLIDAY_TIME 1101, days"),
+        ADDR_AWAY_DURATION_HOURS: WriteSpec(1, 72, source="REG_USERMODE_AWAY_TIME 1102, hours"),
+        ADDR_FIREPLACE_DURATION_MINUTES: WriteSpec(1, 60, source="REG_USERMODE_FIREPLACE_TIME 1103, minutes"),
+        ADDR_REFRESH_DURATION_MINUTES: WriteSpec(1, 240, source="REG_USERMODE_REFRESH_TIME 1104, minutes"),
+        ADDR_CROWDED_DURATION_HOURS: WriteSpec(1, 8, source="REG_USERMODE_CROWDED_TIME 1105, hours"),
+        ADDR_MANUAL_SPEED_COMMAND: WriteSpec(
+            0, 4, allowed=frozenset({0, 2, 3, 4}), command=True,
+            source="REG_USERMODE_MANUAL_AIRFLOW_LEVEL_SAF 1131; 1 not accepted (#107)",
+        ),
+        ADDR_MODE_COMMAND: WriteSpec(1, 7, command=True, source="REG_USERMODE_HMI_CHANGE_REQUEST 1162"),
+        ADDR_SUPPLY_AIR_SETPOINT_0_1C: WriteSpec(120, 300, scale=0.1, source="REG_TC_SP 2001"),
+        ADDR_ECO_HEAT_OFFSET_0_1C: WriteSpec(0, 100, scale=0.1, source="REG_ECO_T_Y1_OFFSET 2504"),
+        ADDR_ECO_MODE: WriteSpec(0, 1, source="REG_ECO_MODE_ON_OFF 2505"),
+        ADDR_FREE_COOLING_ENABLE: WriteSpec(0, 1, source="REG_FREE_COOLING_ON_OFF 4101"),
+        ADDR_FREE_COOLING_DAY_MIN_0_1C: WriteSpec(120, 300, scale=0.1, source="REG_FREE_COOLING_OUTDOOR_DAYTIME_T 4102"),
+        ADDR_FREE_COOLING_NIGHT_HIGH_0_1C: WriteSpec(70, 300, scale=0.1, source="REG_FREE_COOLING_OUTDOOR_NIGHTTIME_DEACTIVATION_HIGH_T_LIMIT 4103"),
+        ADDR_FREE_COOLING_NIGHT_LOW_0_1C: WriteSpec(70, 300, scale=0.1, source="REG_FREE_COOLING_OUTDOOR_NIGHTTIME_DEACTIVATION_LOW_T_LIMIT 4104"),
+        ADDR_FREE_COOLING_ROOM_CANCEL_0_1C: WriteSpec(120, 300, scale=0.1, source="REG_FREE_COOLING_ROOM_CANCEL_T 4105"),
+        ADDR_FREE_COOLING_START_H: WriteSpec(0, 23, allowed=FREE_COOLING_HOURS, source="REG_FREE_COOLING_START_TIME_H 4106"),
+        ADDR_FREE_COOLING_START_M: WriteSpec(0, 59, source="REG_FREE_COOLING_START_TIME_M 4107"),
+        ADDR_FREE_COOLING_END_H: WriteSpec(0, 23, allowed=FREE_COOLING_HOURS, source="REG_FREE_COOLING_END_TIME_H 4108"),
+        ADDR_FREE_COOLING_END_M: WriteSpec(0, 59, source="REG_FREE_COOLING_END_TIME_M 4109"),
+        ADDR_FREE_COOLING_MIN_SAF: WriteSpec(3, 5, source="REG_FREE_COOLING_MIN_SPEED_LEVEL_SAF 4112"),
+        ADDR_FREE_COOLING_MIN_EAF: WriteSpec(3, 5, source="REG_FREE_COOLING_MIN_SPEED_LEVEL_EAF 4113"),
+        # Writing the period (also unchanged) restarts the filter timer (#107).
+        ADDR_FILTER_REPLACEMENT_PERIOD: WriteSpec(3, 15, source="REG_FILTER_PERIOD 7001, months"),
+    }
 
     # NOTE: Keep all user-facing labels in English in code.
     # The HA frontend can translate *states* (for derived sensors) via translations,
@@ -322,9 +401,9 @@ class SaveModel:
         out["filter_time_remaining_days"] = int(days)
         out["filter_time_remaining_months"] = int(months)
 
-        if alarm == 1:
+        if alarm in ALARM_ACTIVE_STATES:
             out["next_filter_change_status"] = "replace_filter"
-        elif warning == 1:
+        elif warning in ALARM_ACTIVE_STATES:
             out["next_filter_change_status"] = "warning"
         elif seconds <= 0:
             out["next_filter_change_status"] = "unknown"
@@ -343,9 +422,9 @@ class SaveModel:
 
         # Backwards-compatible legacy text for existing sensor "next_filter_change".
         # Keep in English to avoid hardcoded Norwegian in code.
-        if alarm == 1:
+        if alarm in ALARM_ACTIVE_STATES:
             out["next_filter_change"] = "Replace filter!"
-        elif warning == 1:
+        elif warning in ALARM_ACTIVE_STATES:
             out["next_filter_change"] = "Filter warning"
         elif seconds <= 0:
             out["next_filter_change"] = "Unknown"
