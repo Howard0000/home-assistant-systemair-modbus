@@ -5,6 +5,7 @@ from typing import Any
 
 from homeassistant.components.fan import FanEntity, FanEntityFeature
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.core import HomeAssistant
 from homeassistant.util.percentage import (
     ordered_list_item_to_percentage,
@@ -80,14 +81,6 @@ class SystemairManualSpeedFan(SystemairBaseEntity, FanEntity):
 
         return None
 
-    def _stop_allowed(self) -> bool:
-        """Return whether this unit reports support for manual fan stop."""
-        raw = self.coordinator.data.get("fan_manual_stop_allowed_register")
-        try:
-            return int(float(raw)) == 1
-        except (TypeError, ValueError):
-            return False
-
     @property
     def supported_features(self) -> FanEntityFeature:
         features = FanEntityFeature.SET_SPEED | FanEntityFeature.TURN_ON
@@ -154,9 +147,10 @@ class SystemairManualSpeedFan(SystemairBaseEntity, FanEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the fan off only when the CD4 unit explicitly supports stop."""
         if not self._stop_allowed():
-            # Do not silently map an OFF request to Low. The entity does not
-            # advertise TURN_OFF when stop is unsupported.
-            return
+            # Never map an OFF request to another speed. Tell the user why
+            # nothing happens (e.g. "Off" in the speed buttons, which arrives
+            # here via set_percentage(0)).
+            raise HomeAssistantError("Manual fan stop is not allowed by this unit")
 
         if self._stop_option not in self._model.MANUAL_SPEED_OPTIONS:
             return

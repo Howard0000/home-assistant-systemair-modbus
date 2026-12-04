@@ -82,23 +82,14 @@ class ManualSpeedSelect(SystemairBaseEntity, SelectEntity):
         if getattr(model, "model_id", None) == "legacy_cd4":
             self._attr_entity_registry_enabled_default = False
 
-        options = list(model.MANUAL_SPEED_OPTIONS.keys())
-
-        # Units can be configured to disallow manual fan stop. Do not expose
-        # "Stop" in that case; Home Assistant should only offer operations
-        # that the physical controller actually supports.
+    @property
+    def options(self) -> list[str]:
+        """Offer "Stop" only while the unit allows manual fan stop (live)."""
+        options = list(self._model.MANUAL_SPEED_OPTIONS.keys())
         if not self._stop_allowed():
-            stop_option = getattr(model, "MANUAL_SPEED_STOP_OPTION", "Stop")
+            stop_option = getattr(self._model, "MANUAL_SPEED_STOP_OPTION", "Stop")
             options = [option for option in options if option != stop_option]
-
-        self._attr_options = options
-
-    def _stop_allowed(self) -> bool:
-        raw = self.coordinator.data.get("fan_manual_stop_allowed_register")
-        try:
-            return int(float(raw)) == 1
-        except (TypeError, ValueError):
-            return False
+        return options
 
     @property
     def current_option(self) -> str | None:
