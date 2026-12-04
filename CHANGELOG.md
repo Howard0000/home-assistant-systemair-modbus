@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0-beta.2] – unreleased
+
+### Fixed
+
+- **Fan stop:** All entities now use one shared rule for whether manual fan stop is allowed (register 1352 on SAVE, 113 on CD4). A missing, unreadable or unexpected value now always means *not allowed*. Before, the SAVE climate entity treated a missing value as *allowed* while the other entities did not.
+- **Fan stop:** *Off* in the SAVE climate entity, *Stop* in the manual fan speed select and *off* in the CD4 fan modes now follow the unit's current setting. Before, they were decided once at startup and could stay wrong until the integration was reloaded.
+- **SAVE and CD4:** Choosing *Off* when manual stop is not allowed (the SAVE climate entity, or *Off* in the CD4 fan speed buttons) now shows an error instead of doing nothing.
+- **SAVE Connect 2.0:** A reply that arrives in several network packets is now read completely. Before, only the first part was read, which could cause sporadic read errors even though the unit answered correctly.
+
+### Tested
+
+- Local tests: stop rule for allowed, not allowed, missing and invalid values, including a change after startup; HTTP replies split into several parts and the 64 KiB limit.
+
 ## [2.1.0-beta.1] – unreleased
 
 ### Added

@@ -53,6 +53,25 @@ MAX_RESPONSE_BYTES = 64 * 1024
 SAVE_MODEL_TEXT_ADDRESS = SaveModel.ADDR_SYSTEM_MODEL_TEXT
 
 
+async def _read_capped(response, limit: int) -> bytes | None:
+    """Read the whole body, but never more than ``limit`` bytes.
+
+    A single ``content.read(n)`` returns as soon as *some* data has arrived,
+    so a reply split over several TCP segments was cut short. Read until the
+    stream ends (``b""``). Returns None when the body exceeds ``limit``.
+    """
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await response.content.read(limit + 1 - total)
+        if not chunk:
+            return b"".join(chunks)
+        chunks.append(chunk)
+        total += len(chunk)
+        if total > limit:
+            return None
+
+
 class HttpModbusClient:
     """Async client for the SAVE Connect 2.0 HTTP register API.
 
@@ -130,8 +149,8 @@ class HttpModbusClient:
                         timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_S),
                     ) as response:
                         status = response.status
-                        raw = await response.content.read(MAX_RESPONSE_BYTES + 1)
-                        if len(raw) > MAX_RESPONSE_BYTES:
+                        raw = await _read_capped(response, MAX_RESPONSE_BYTES)
+                        if raw is None:
                             raise RuntimeError(
                                 "Systemair Connect 2.0 response too large "
                                 f"({path})"

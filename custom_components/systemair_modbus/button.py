@@ -107,12 +107,7 @@ class StopButton(_BaseActionButton):
 
     async def async_press(self) -> None:
         # Some units only allow STOP if a specific register says it's allowed.
-        allowed_raw = self.coordinator.data.get("fan_manual_stop_allowed_register")
-        allowed = False
-        try:
-            allowed = int(float(allowed_raw or 0)) == 1
-        except (TypeError, ValueError):
-            allowed = False
+        allowed = self._stop_allowed()
 
         manual_value = self._model.COMMAND_MODE_OPTIONS.get("Manual")
         if manual_value is None:

@@ -7,6 +7,22 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 
 
+STOP_ALLOWED_KEY = "fan_manual_stop_allowed_register"
+
+
+def manual_stop_allowed(data: dict | None) -> bool:
+    """One rule for every entity: stop only when the unit reports exactly 1.
+
+    SAVE REG_FAN_MANUAL_STOP_ALLOWED (code 1352) / CD4 (code 113).
+    Missing, unreadable or any other value means *not allowed*.
+    """
+    raw = (data or {}).get(STOP_ALLOWED_KEY)
+    try:
+        return int(float(raw)) == 1
+    except (TypeError, ValueError):
+        return False
+
+
 class SystemairBaseEntity(CoordinatorEntity):
     """Base entity for Systemair Modbus."""
 
@@ -22,6 +38,10 @@ class SystemairBaseEntity(CoordinatorEntity):
             (coordinator.data or {}).get("system_type")
         )
         self._attr_device_info = self._build_device_info(model=None)
+
+    def _stop_allowed(self) -> bool:
+        """Whether the unit currently allows manual fan stop (live value)."""
+        return manual_stop_allowed(self.coordinator.data)
 
     def _build_device_info(self, model: str | None) -> DeviceInfo:
         """Build DeviceInfo from scratch.

@@ -6,6 +6,7 @@ from homeassistant.components.climate.const import ClimateEntityFeature, HVACMod
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN
@@ -80,9 +81,14 @@ class SystemairCd4Climate(SystemairBaseEntity, ClimateEntity):
 
         # Fan-mode OFF is separate from temperature OFF and is only exposed
         # when the controller explicitly allows manual fan stop.
-        self._attr_fan_modes = ["low", "medium", "high"]
+
+    @property
+    def fan_modes(self) -> list[str]:
+        """Offer fan "off" only while the unit allows manual fan stop (live)."""
+        modes = ["low", "medium", "high"]
         if self._stop_allowed():
-            self._attr_fan_modes.append("off")
+            modes.append("off")
+        return modes
 
     def _get_float(self, key: str) -> float | None:
         raw = self.coordinator.data.get(key)
@@ -101,13 +107,6 @@ class SystemairCd4Climate(SystemairBaseEntity, ClimateEntity):
             return int(float(raw))
         except (TypeError, ValueError):
             return None
-
-    def _stop_allowed(self) -> bool:
-        raw = self.coordinator.data.get("fan_manual_stop_allowed_register")
-        try:
-            return int(float(raw)) == 1
-        except (TypeError, ValueError):
-            return False
 
     def _heater_configured(self) -> bool:
         """Return True when CD4 reports a configured heater.
@@ -320,9 +319,14 @@ class SystemairVTRClimate(SystemairBaseEntity, ClimateEntity):
         self._attr_target_temperature_step = 0.5
 
         self._attr_preset_modes = list(PRESET_TO_COMMAND_MODE.keys())
-        self._attr_hvac_modes = [HVACMode.AUTO, HVACMode.FAN_ONLY]
+
+    @property
+    def hvac_modes(self) -> list[HVACMode]:
+        """Offer OFF only while the unit allows manual fan stop (live)."""
+        modes = [HVACMode.AUTO, HVACMode.FAN_ONLY]
         if self._stop_allowed():
-            self._attr_hvac_modes.append(HVACMode.OFF)
+            modes.append(HVACMode.OFF)
+        return modes
 
     def _get_int(self, key: str, default: int = 0) -> int:
         raw = self.coordinator.data.get(key)
@@ -339,10 +343,6 @@ class SystemairVTRClimate(SystemairBaseEntity, ClimateEntity):
             return float(raw)
         except (TypeError, ValueError):
             return default
-
-    def _stop_allowed(self) -> bool:
-        allowed = self._get_int("fan_manual_stop_allowed_register", 1)
-        return allowed == 1
 
     @property
     def hvac_action(self) -> HVACAction | None:
@@ -371,7 +371,7 @@ class SystemairVTRClimate(SystemairBaseEntity, ClimateEntity):
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         if hvac_mode == HVACMode.OFF:
             if not self._stop_allowed():
-                return
+                raise HomeAssistantError("Manual fan stop is not allowed by this unit")
             await self._client.write_register(self._model.ADDR_MANUAL_SPEED_COMMAND, 0)
         elif hvac_mode == HVACMode.AUTO:
             await self._client.write_register(self._model.ADDR_MODE_COMMAND, PRESET_TO_COMMAND_MODE["Auto"])
@@ -421,8 +421,11 @@ class SystemairAux2SetpointClimate(SystemairVTRClimate):
     def __init__(self, entry, coordinator, client, model):
         super().__init__(entry, coordinator, client, model)
         self._attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
-        self._attr_hvac_modes = [HVACMode.AUTO]
         self._attr_preset_modes = []
+
+    @property
+    def hvac_modes(self) -> list[HVACMode]:
+        return [HVACMode.AUTO]
 
     @property
     def hvac_mode(self):
