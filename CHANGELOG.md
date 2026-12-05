@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0-beta.3] – unreleased
+
+### Added
+
+- **CD4:** Digital inputs DI1, DI2, DI3, DI5 (extended running/boost) and DI7 (away/home) can be activated from Home Assistant as switches. This makes it possible to use functions connected to the inputs, such as a fireplace function on DI3 (#104). The switches are disabled by default; enable the inputs that are used on your unit. The state shows whether the function is active from any source (physical input, wireless or Modbus). DI4 (heater on/off) is not exposed, and DI6 is read-only. Contributed by @ChristopherSkarsethstuen (#110), based on the request and findings from @egilje (#104).
+- **All transports:** Coil writes (FC05) in the shared write contract. Only the CD4 digital input coils are writable. SAVE Connect 2.0 does not support coils.
+
+### Changed
+
+- **SAVE:** The Eco and free cooling switches are only created for SAVE units (the switch platform is now also loaded for CD4).
+
+### Tested
+
+- CD4 VTR300 over Modbus TCP by @ChristopherSkarsethstuen.
+
 ## [2.1.0-beta.2] – unreleased
 
 ### Fixed
