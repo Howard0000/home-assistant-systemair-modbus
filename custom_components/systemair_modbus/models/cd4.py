@@ -20,6 +20,46 @@ def r(modbus_offset: int) -> int:
     return modbus_offset
 
 
+# REG_ALARMS_ALL_DETAILED bit layout (D24810 A007 section 7.14).
+# Ordered (bit, key) pairs; bit positions follow the documentation exactly.
+CD4_ALARM_BITS: tuple[tuple[int, str], ...] = (
+    (0, "filter"),
+    (1, "fan"),
+    (2, "rotor"),
+    (3, "frost"),
+    (4, "pcu_pb"),
+    (5, "emergency_thermostat"),
+    (6, "damper"),
+    (7, "low_supply_temperature"),
+    (8, "defrost"),
+    (9, "rh_sensor"),
+    (10, "supply_air_sensor"),
+    (11, "extract_air_sensor"),
+    (12, "exhaust_air_preheater_sensor"),
+    (13, "over_temperature_frost_protection_sensor"),
+    (14, "outdoor_air_sensor"),
+)
+
+# Short human-readable labels used by the combined active_alarms text sensor.
+CD4_ALARM_LABELS: dict[str, str] = {
+    "filter": "filter",
+    "fan": "fan",
+    "rotor": "rotor",
+    "frost": "frost",
+    "pcu_pb": "PCU-PB",
+    "emergency_thermostat": "emergency thermostat",
+    "damper": "damper",
+    "low_supply_temperature": "low supply temperature",
+    "defrost": "defrost",
+    "rh_sensor": "RH sensor",
+    "supply_air_sensor": "supply air sensor",
+    "extract_air_sensor": "extract air sensor",
+    "exhaust_air_preheater_sensor": "exhaust air/preheater sensor",
+    "over_temperature_frost_protection_sensor": "over-temperature/frost protection sensor",
+    "outdoor_air_sensor": "outdoor air sensor",
+}
+
+
 class Cd4Model:
     model_id = "legacy_cd4"
     model_name = "Systemair CD4 (legacy)"
@@ -572,13 +612,20 @@ class Cd4Model:
 
         # ---------------------------------------------------------------------
         # Alarm diagnostics
-        # Systemair docs 802 -> Modbus offset 801
-        # Alarm relay state. Detailed alarm bitfield (offset 800) is deliberately
-        # left for phase 2, where it can be decoded into binary sensors.
+        # Systemair docs 802 -> Modbus offset 801: alarm relay state.
+        # Systemair docs 803 -> Modbus offset 802: REG_ALARMS_ALL_DETAILED,
+        # bit-per-alarm-cause bitfield decoded into binary sensors and the
+        # combined active_alarms text sensor (see CD4_ALARM_BITS).
         # ---------------------------------------------------------------------
         RegisterDef(
             key="alarm_relay_active",
             address=r(801),
+            input_type="holding",
+            data_type="uint16",
+        ),
+        RegisterDef(
+            key="alarms_detailed",
+            address=r(802),
             input_type="holding",
             data_type="uint16",
         ),
@@ -630,5 +677,35 @@ class Cd4Model:
                 if remaining >= 31
                 else f"{remaining} dager"
             )
+
+        # active_alarms: translatable enum state decoded from the
+        # REG_ALARMS_ALL_DETAILED bitfield. "none" when no alarm is active,
+        # the alarm key when exactly one is active, "multiple" otherwise.
+        # active_alarms_detail always carries the comma-separated labels for
+        # display as an entity attribute.
+        alarms_raw = data.get("alarms_detailed")
+        try:
+            alarms_value = int(float(alarms_raw)) if alarms_raw is not None else None
+        except (TypeError, ValueError):
+            alarms_value = None
+
+        if alarms_value is None:
+            out["active_alarms"] = None
+            out["active_alarms_detail"] = None
+        else:
+            keys = [
+                key
+                for bit, key in CD4_ALARM_BITS
+                if alarms_value & (1 << bit)
+            ]
+            out["active_alarms_detail"] = (
+                ", ".join(CD4_ALARM_LABELS[key] for key in keys) if keys else ""
+            )
+            if not keys:
+                out["active_alarms"] = "none"
+            elif len(keys) == 1:
+                out["active_alarms"] = keys[0]
+            else:
+                out["active_alarms"] = "multiple"
 
         return out

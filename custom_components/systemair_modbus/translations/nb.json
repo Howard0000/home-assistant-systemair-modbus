@@ -276,6 +276,28 @@
           "contactor": "Kontaktor",
           "unknown": "Ukjent"
         }
+      },
+      "active_alarms": {
+        "name": "Aktive alarmer",
+        "state": {
+          "none": "Ingen",
+          "multiple": "Flere aktive",
+          "filter": "Filter",
+          "fan": "Vifte",
+          "rotor": "Rotor",
+          "frost": "Frost",
+          "pcu_pb": "PCU-PB",
+          "emergency_thermostat": "Nødtermostat",
+          "damper": "Spjeld",
+          "low_supply_temperature": "Lav tilluftstemperatur",
+          "defrost": "Avriming",
+          "rh_sensor": "RH-sensor",
+          "supply_air_sensor": "Tilluftssensor",
+          "extract_air_sensor": "Avtrekkssensor",
+          "exhaust_air_preheater_sensor": "Avkast/forvarmer-sensor",
+          "over_temperature_frost_protection_sensor": "Overtemperatur/frostvakt-sensor",
+          "outdoor_air_sensor": "Uteluftssensor"
+        }
       }
     },
     "switch": {
@@ -453,6 +475,51 @@
       },
       "cd4_alarm_relay_active": {
         "name": "Alarmrelé"
+      },
+      "cd4_alarm_filter": {
+        "name": "Filteralarm"
+      },
+      "cd4_alarm_fan": {
+        "name": "Viftealarm"
+      },
+      "cd4_alarm_rotor": {
+        "name": "Rotoralarm"
+      },
+      "cd4_alarm_frost": {
+        "name": "Frostalarm"
+      },
+      "cd4_alarm_pcu_pb": {
+        "name": "PCU-PB-alarm"
+      },
+      "cd4_alarm_emergency_thermostat": {
+        "name": "Nødtermostatalarm"
+      },
+      "cd4_alarm_damper": {
+        "name": "Spjeldalarm"
+      },
+      "cd4_alarm_low_supply_temperature": {
+        "name": "Alarm lav tilluftstemperatur"
+      },
+      "cd4_alarm_defrost": {
+        "name": "Avrimingsalarm"
+      },
+      "cd4_alarm_rh_sensor": {
+        "name": "RH-sensoralarm"
+      },
+      "cd4_alarm_supply_air_sensor": {
+        "name": "Tilluftssensoralarm"
+      },
+      "cd4_alarm_extract_air_sensor": {
+        "name": "Avtrekkssensoralarm"
+      },
+      "cd4_alarm_exhaust_air_preheater_sensor": {
+        "name": "Avkast/forvarmer-sensoralarm"
+      },
+      "cd4_alarm_over_temperature_frost_protection_sensor": {
+        "name": "Overtemperatur/frostvakt-sensoralarm"
+      },
+      "cd4_alarm_outdoor_air_sensor": {
+        "name": "Uteluftssensoralarm"
       },
       "cd4_manual_fan_stop_allowed": {
         "name": "Manuell viftestopp tillatt"
