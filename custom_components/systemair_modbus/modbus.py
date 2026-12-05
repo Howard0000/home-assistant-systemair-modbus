@@ -24,7 +24,7 @@ import inspect
 
 from pymodbus.client import AsyncModbusTcpClient
 
-from .write_guard import raw_0_1c, validate_write
+from .write_guard import raw_0_1c, validate_coil_write, validate_write
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -296,9 +296,9 @@ class ModbusTcpClient:
         # 5) Last resort: positional including slave (rare)
         return await fn(address, count, self.slave)
 
-    async def _call_write(self, client: AsyncModbusTcpClient, address: int, value: int):
-        """Call a pymodbus write_register method in a signature-defensive way."""
-        fn = client.write_register
+    async def _call_write(self, client: AsyncModbusTcpClient, address: int, value: int, method: str = "write_register"):
+        """Call a pymodbus write method (write_register/write_coil) in a signature-defensive way."""
+        fn = getattr(client, method)
 
         # 1) Preferred: explicit slave/unit id
         for kw in ("slave", "unit", "device_id", "unit_id"):
@@ -378,10 +378,10 @@ class ModbusTcpClient:
         client = await self._ensure_client()
         return await self._call_read(client, fn_name, address, count)
 
-    async def _write_once(self, address: int, value: int):
+    async def _write_once(self, address: int, value: int, method: str = "write_register"):
         """Single write attempt."""
         client = await self._ensure_client()
-        return await self._call_write(client, address, value)
+        return await self._call_write(client, address, value, method)
 
     async def _robust_read(self, fn_name: str, address: int, count: int):
         """Read with retries/backoff and reconnect on failure (used mainly for SAVE Connect)."""
@@ -415,14 +415,14 @@ class ModbusTcpClient:
             raise last_exc
         return last_rr
 
-    async def _robust_write(self, address: int, value: int):
+    async def _robust_write(self, address: int, value: int, method: str = "write_register"):
         """Write with retries/backoff and reconnect on failure (used mainly for SAVE Connect)."""
         last_exc: Exception | None = None
         last_rr: Any = None
 
         for attempt in range(max(1, self._retries)):
             try:
-                rr = await self._write_once(address, value)
+                rr = await self._write_once(address, value, method)
                 last_rr = rr
                 if rr is not None and hasattr(rr, "isError") and rr.isError():
                     busy = self._is_gateway_busy(rr)
@@ -466,22 +466,22 @@ class ModbusTcpClient:
                 await asyncio.sleep(DEFAULT_MESSAGE_WAIT_S)
         return rr
 
-    async def _do_write(self, address: int, value: int):
+    async def _do_write(self, address: int, value: int, method: str = "write_register"):
         """Write wrapper with profile-specific execution path."""
         if self._use_queue:
             # SAVE Connect: serialized + robust write in queue
             async def op():
-                rr = await self._robust_write(address, value)
+                rr = await self._robust_write(address, value, method)
                 if DEFAULT_MESSAGE_WAIT_S > 0:
                     await asyncio.sleep(DEFAULT_MESSAGE_WAIT_S)
                 return rr
 
-            return await self._enqueue(f"write@{address}={value}", op)
+            return await self._enqueue(f"{method}@{address}={value}", op)
 
         # Generic/EW11: preserve old behavior (direct) + io_lock + message_wait
         client = await self._ensure_client()
         async with self._io_lock:
-            rr = await self._call_write(client, address, value)
+            rr = await self._call_write(client, address, value, method)
             if DEFAULT_MESSAGE_WAIT_S > 0:
                 await asyncio.sleep(DEFAULT_MESSAGE_WAIT_S)
         return rr
@@ -693,6 +693,20 @@ class ModbusTcpClient:
         rr = await self._do_write(address, value)
         if rr is None or rr.isError():
             raise RuntimeError(f"Modbus write failed @ {address} = {value}")
+
+    async def write_coil(self, address: int, value: bool) -> None:
+        """FC05 single-coil write, validated against the model coil contract.
+
+        Coil activation state is generally not readable (e.g. CD4 REG_DI_ALL
+        reads back physical inputs), so no readback verification is done.
+        """
+        validate_coil_write(self.model_id, address)
+        # Ensure worker exists early (SAVE Connect only)
+        await self._ensure_queue_worker()
+
+        rr = await self._do_write(address, bool(value), method="write_coil")
+        if rr is None or rr.isError():
+            raise RuntimeError(f"Modbus coil write failed @ {address} = {bool(value)}")
 
     async def write_0_1c(self, address: int, temp_c: float) -> None:
         """Write a temperature value in 0.1°C units (e.g. 21.5°C -> 215).

@@ -32,7 +32,7 @@ from .modbus import ModbusTcpClient
 from .models import MODEL_REGISTRY
 
 # Platforms supported by the legacy CD4 model.
-PLATFORMS_LEGACY_CD4 = ["sensor", "select", "binary_sensor", "fan", "climate"]
+PLATFORMS_LEGACY_CD4 = ["sensor", "select", "binary_sensor", "fan", "climate", "switch"]
 
 
 def _update_detected_device_name(hass: HomeAssistant, entry: ConfigEntry, coordinator) -> None:

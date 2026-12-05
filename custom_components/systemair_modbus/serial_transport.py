@@ -4,7 +4,7 @@ import asyncio
 from modbus_connection import ModbusSerialParams
 from homeassistant.components.modbus import async_get_unit
 
-from .write_guard import is_command, raw_0_1c, validate_write
+from .write_guard import is_command, raw_0_1c, validate_coil_write, validate_write
 
 class SerialModbusTransport:
     """Serialize RTU reads and validated, allowlisted writes."""
@@ -32,6 +32,16 @@ class SerialModbusTransport:
                 if (not isinstance(verify, (list, tuple)) or len(verify) != 1
                         or int(verify[0]) != value):
                     raise RuntimeError(f"Modbus RTU readback mismatch at {address}: expected {value}, got {verify!r}")
+
+    async def write_coil(self, address: int, value: bool) -> None:
+        """FC05, serialized with reads; only coils allowed by the model write contract."""
+        validate_coil_write(self._model_id, address)
+        async with self._io_lock:
+            response = await self._unit.write_coil(address, bool(value))
+            if response is False or (hasattr(response, "isError") and response.isError()):
+                raise RuntimeError(f"Modbus RTU FC05 failed at {address}: {response!r}")
+        # No readback: coil activation state is not readable
+        # (CD4 REG_DI_ALL reads back physical inputs, not activations).
 
     async def write_0_1c(self, address: int, value: float) -> None:
         await self.write_register(address, raw_0_1c(value))
