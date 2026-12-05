@@ -82,6 +82,7 @@ These changes are available in **v2.1.0-beta.1**. The stable version is still 2.
 - Adjustable settings follow Systemair's documented limits; values the unit would ignore are rejected with an error message.
 - Correct filter alarm status when an alarm is acknowledged but still active.
 - Supply-air setpoint 12–30 °C.
+- **CD4:** digital inputs (for example a fireplace function) can be controlled from Home Assistant (from beta.3).
 - Requires Home Assistant **2026.10** or newer.
 
 See [CHANGELOG.md](CHANGELOG.md) for details.
@@ -161,6 +162,33 @@ temperature OFF. It does **not** stop the ventilation fans.
 
 Fan Off is only available when the unit reports that manual fan stop is
 supported.
+
+### 🔌 CD4 digital inputs (from v2.1.0-beta.3)
+
+The CD4 control board has seven **digital inputs (DI1–DI7)**. These are terminals where a switch or contact can be connected, for example a button on the wall. When the contact closes, the unit does whatever that input is configured to do.
+
+The integration can **activate these inputs from Home Assistant**, exactly as if the contact were closed physically:
+
+| Switch | What the input does |
+|---|---|
+| **DI 1, DI 2, DI 3** | Freely configurable fan combination. Each input is set up in the CD panel service menu (**Config DI 1–3**) with the supply fan (SF) and extract fan (EF) at off, low, nom or high. Example: "SF high EF nom" creates overpressure, which is used as a **fireplace function**. |
+| **DI 5 extended running/boost** | Extended/forced running. Overrides the selected fan speed. |
+| **DI 7 away/home** | The home/leave function. |
+
+DI4 (heater on/off) is deliberately not exposed, and DI6 (damper test) is read-only.
+
+**How to use it:**
+
+1. Find out which input is configured for the function you want to control. Check **Config DI 1–3** in the CD panel service menu, or the installation documentation.
+2. The switches are **disabled by default**. Open the CD4 device in Home Assistant, enable only the input you use, and consider renaming it, for example "Fireplace" for DI 3.
+3. Turn the switch on to activate the function and off to end it.
+
+**Good to know:**
+
+- The switch shows whether the **function is actually active**, whether it was triggered from Home Assistant, a physical switch or wirelessly.
+- If the physical contact is closed, the function **cannot** be turned off from Home Assistant. The switch then returns to on at the next update.
+- Activating an input that is not configured most likely does nothing. If it is configured for something other than you expect, *that* happens. Only enable inputs you know the purpose of.
+- Tested on a VTR300 over Modbus TCP. Modbus RTU is not yet tested. Not available through SAVE Connect 2.0.
 
 ### Testing and feedback
 
@@ -383,6 +411,10 @@ status, electrical reheater status, fan control and general CD4 behaviour.
 
 Special thanks to [**technot80**](https://github.com/technot80) for
 safer Modbus TCP writes and the SAVE Connect 2.0 HTTP API connection.
+
+Special thanks to [**ChristopherSkarsethstuen**](https://github.com/ChristopherSkarsethstuen)
+for CD4 digital input control, and to [**egilje**](https://github.com/egilje)
+for the fireplace request and finding the coil address.
 
 Special thanks to [**francisrath**](https://github.com/francisrath) for
 register findings that corrected the filter reset, alarm states and

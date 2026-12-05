@@ -81,6 +81,7 @@ Disse endringene finnes i **v2.1.0-beta.1**. Den stabile versjonen er fortsatt 2
 - Justerbare innstillinger følger Systemairs dokumenterte grenser. Verdier aggregatet ville ignorert, avvises med en feilmelding.
 - Riktig status for filteralarm når alarmen er kvittert, men fortsatt aktiv.
 - Tilluftssetpunkt 12–30 °C.
+- **CD4:** digitale innganger (for eksempel peisfunksjon) kan styres fra Home Assistant (fra beta.3).
 - Krever Home Assistant **2026.10** eller nyere.
 
 Se [CHANGELOG.md](CHANGELOG.md) for detaljer.
@@ -157,6 +158,33 @@ temperatur AV. Dette stopper **ikke** ventilasjonsviftene.
 
 Fan Av er bare tilgjengelig dersom aggregatet rapporterer at manuell
 viftestopp er tillatt.
+
+### 🔌 Digitale innganger på CD4 (fra v2.1.0-beta.3)
+
+CD4-kretskortet har sju **digitale innganger (DI1–DI7)**. Det er skrueklemmer der man kan koble en bryter eller kontakt, for eksempel en knapp på veggen. Når kontakten sluttes, gjør aggregatet det inngangen er satt opp til.
+
+Integrasjonen kan **aktivere disse inngangene fra Home Assistant**, akkurat som om kontakten var sluttet fysisk:
+
+| Bryter | Hva inngangen gjør |
+|---|---|
+| **DI 1, DI 2, DI 3** | Fritt valgbar viftekombinasjon. Hver inngang settes opp i CD-panelets servicemeny (**Config DI 1–3**) med tilluft (SF) og avtrekk (EF) på av, lav, normal eller høy. Eksempel: «SF high EF nom» gir overtrykk, som brukes som **peisfunksjon**. |
+| **DI 5 forlenget drift/boost** | Forlenget drift / boost. Overstyrer valgt viftehastighet. |
+| **DI 7 borte/hjemme** | Borte/hjemme-funksjonen. |
+
+DI4 (varmer av/på) vises bevisst ikke, og DI6 (spjeldtest) er bare lesbar.
+
+**Slik tar du det i bruk:**
+
+1. Finn ut hvilken inngang som er satt opp til funksjonen du vil styre. Se i servicemenyen på CD-panelet under **Config DI 1–3**, eller i installasjonsdokumentasjonen.
+2. Bryterne er **deaktivert som standard**. Åpne CD4-enheten i Home Assistant, aktiver bare den inngangen du bruker, og gi den gjerne et nytt navn, for eksempel «Peis» for DI 3.
+3. Slå bryteren på for å aktivere funksjonen og av for å avslutte den.
+
+**Godt å vite:**
+
+- Bryteren viser om **funksjonen faktisk er aktiv**, uansett om den er utløst fra Home Assistant, en fysisk bryter eller trådløst.
+- Er den fysiske kontakten sluttet, kan funksjonen **ikke** slås av fra Home Assistant. Bryteren går da tilbake til på ved neste oppdatering.
+- Aktiverer du en inngang som ikke er satt opp, skjer det sannsynligvis ingenting. Er den satt opp til noe annet enn du tror, skjer *det*. Aktiver derfor bare innganger du vet hva gjør.
+- Testet på VTR300 over Modbus TCP. Modbus RTU er ennå ikke testet. Ikke tilgjengelig via SAVE Connect 2.0.
 
 ### Testing og tilbakemelding
 
@@ -362,6 +390,11 @@ generell CD4-oppførsel.
 Spesiell takk til [**technot80**](https://github.com/technot80) for
 sikrere skriving over Modbus TCP og tilkoblingen via HTTP-API-et i
 SAVE Connect 2.0.
+
+Spesiell takk til [**ChristopherSkarsethstuen**](https://github.com/ChristopherSkarsethstuen)
+for styring av de digitale inngangene på CD4, og til
+[**egilje**](https://github.com/egilje) for ønsket om peisstyring og
+funnet av coil-adressen.
 
 Spesiell takk til [**francisrath**](https://github.com/francisrath) for
 registerfunn som rettet filternullstillingen, alarmstatusene og
