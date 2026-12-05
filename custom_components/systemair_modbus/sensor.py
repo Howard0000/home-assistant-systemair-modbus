@@ -217,6 +217,11 @@ CD4_BINARY_SENSOR_SOURCE_KEYS: set[str] = {
 # exposed as duplicate numeric sensors.
 CD4_INTERNAL_SENSOR_KEYS: set[str] = {
     "pcu_pb_relays",
+    # Bit-per-input digital input state; consumed by the CD4 digital input
+    # switches instead of numeric sensors.
+    "di_physical_inputs",
+    "di_functions_active",
+    "di_modbus_activation",
 }
 
 

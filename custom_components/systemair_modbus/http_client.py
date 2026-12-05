@@ -34,7 +34,7 @@ import aiohttp
 import yarl
 
 from .models.save import SaveModel
-from .write_guard import raw_0_1c, validate_write
+from .write_guard import WriteRejected, raw_0_1c, validate_write
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -462,6 +462,12 @@ class HttpModbusClient:
                 f"Connect 2.0 HTTP write failed @ {address} = {value}: "
                 f"{body.strip()[:80]!r}"
             )
+
+    async def write_coil(self, address: int, value: bool) -> None:
+        """Coil writes are not possible: the Connect 2.0 HTTP API is register-only."""
+        raise WriteRejected(
+            f"Coil writes are not supported by the Connect 2.0 HTTP API (coil {address})"
+        )
 
     async def write_0_1c(self, address: int, temp_c: float) -> None:
         """Write a temperature value in 0.1 °C units (e.g. 21.5 °C -> 215)."""

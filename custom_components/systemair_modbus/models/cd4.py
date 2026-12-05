@@ -93,6 +93,46 @@ class Cd4Model:
     #   REG_HC_TEMP_SP_DEG_STEP PDF 236 -> offset 235, step size * 10
     ADDR_TEMPERATURE_LEVEL_COMMAND = r(206)
 
+    # --- Digital inputs (D24810 A007 section 7.12) ---
+    # REG_DI_ALL PDF 701 -> Modbus offset 700.
+    # Writing activates the function connected to each input; reading returns
+    # the physical input states on the PCU-EC4 card.
+    ADDR_DI_ALL = r(700)
+
+    # REG_DI_FUNCTIONS PDF 710 -> Modbus offset 709.
+    # Functions active due to activated digital inputs, from any source
+    # (physical, Modbus or wireless). This is the effective user-facing state.
+    ADDR_DI_FUNCTIONS = r(709)
+
+    # REG_DI_MODBUS PDF 711 -> Modbus offset 710.
+    # "Latest value written to register REG_DI_ALL": bit-per-input readback of
+    # the software activation state written over Modbus (register or coil).
+    # Does not reflect activation from physical or wireless inputs.
+    ADDR_DI_MODBUS = r(710)
+
+    # Bit N of REG_DI_ALL is mirrored as doc coil 11201+N. The coil offsets
+    # below are 0-based client offsets (doc coil - 1), consistent with the
+    # register convention in this file.
+    # DI6 (bit 5, rotor/damper) is documented read-only and is excluded.
+    # Bit 7 is documented as unused and has no coil.
+    DIGITAL_INPUT_COILS: dict[int, int] = {
+        1: 11200,  # DI1, doc coil 11201
+        2: 11201,  # DI2, doc coil 11202
+        3: 11202,  # DI3, doc coil 11203
+        4: 11203,  # DI4 heater on/off, doc coil 11204
+        5: 11204,  # DI5 extended running/boost, doc coil 11205
+        7: 11206,  # DI7 home leave/away, doc coil 11207
+    }
+
+    # Coil write contract (single source), parallel to WRITE_SPECS.
+    # Coils are boolean, so the contract is the set of writable coil offsets.
+    WRITABLE_COILS: frozenset[int] = frozenset(DIGITAL_INPUT_COILS.values())
+
+    # Inputs exposed as switch entities. DI4 (heater on/off) is deliberately
+    # not exposed: switching the heater is a sensitive operation best left to
+    # deliberate manual setup. Its coil remains in the write contract above.
+    EXPOSED_DIGITAL_INPUTS: tuple[int, ...] = (1, 2, 3, 5, 7)
+
     # Write contract (single source), see SaveModel.WRITE_SPECS.
     WRITE_SPECS: dict[int, WriteSpec] = {
         ADDR_MANUAL_SPEED_COMMAND: WriteSpec(0, 3, command=True, source="CD4 fan speed 101"),
@@ -465,6 +505,36 @@ class Cd4Model:
         RegisterDef(
             key="filter_days",
             address=r(601),
+            input_type="holding",
+            data_type="uint16",
+        ),
+
+        # ---------------------------------------------------------------------
+        # Digital inputs
+        # Systemair docs 701/710/711 -> Modbus offsets 700/709/710
+        # di_physical_inputs: physical input states on the PCU-EC4 card.
+        # di_functions_active: effective function state from any source
+        #   (physical, Modbus or wireless); the user-facing switch state.
+        # di_modbus_activation: readback of the software activation state
+        #   written over Modbus.
+        # Consumed by the CD4 digital input switches; not exposed as numeric
+        # sensors (see CD4_INTERNAL_SENSOR_KEYS in sensor.py).
+        # ---------------------------------------------------------------------
+        RegisterDef(
+            key="di_physical_inputs",
+            address=r(700),
+            input_type="holding",
+            data_type="uint16",
+        ),
+        RegisterDef(
+            key="di_functions_active",
+            address=r(709),
+            input_type="holding",
+            data_type="uint16",
+        ),
+        RegisterDef(
+            key="di_modbus_activation",
+            address=r(710),
             input_type="holding",
             data_type="uint16",
         ),

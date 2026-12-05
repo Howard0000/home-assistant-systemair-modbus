@@ -284,6 +284,21 @@
       },
       "free_cooling": {
         "name": "Frikjøling"
+      },
+      "cd4_di1": {
+        "name": "DI 1"
+      },
+      "cd4_di2": {
+        "name": "DI 2"
+      },
+      "cd4_di3": {
+        "name": "DI 3"
+      },
+      "cd4_di5": {
+        "name": "DI 5 forlenget drift/boost"
+      },
+      "cd4_di7": {
+        "name": "DI 7 borte/hjemme"
       }
     },
     "select": {

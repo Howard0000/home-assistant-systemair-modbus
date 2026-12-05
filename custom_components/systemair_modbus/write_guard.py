@@ -15,6 +15,13 @@ _SPECS: dict[str, dict[int, WriteSpec]] = {
     Cd4Model.model_id: Cd4Model.WRITE_SPECS,
 }
 
+# Coil write contract per model: the set of writable 0-based coil offsets.
+# SAVE exposes no writable coils through this integration.
+_COIL_SPECS: dict[str, frozenset[int]] = {
+    SaveModel.model_id: frozenset(),
+    Cd4Model.model_id: Cd4Model.WRITABLE_COILS,
+}
+
 
 class WriteRejected(ServiceValidationError, ValueError):
     """A write that the unit would not accept; nothing was sent."""
@@ -34,6 +41,21 @@ def writable_addresses(model_id: str) -> frozenset[int]:
 def is_command(model_id: str, address: int) -> bool:
     spec = write_specs(model_id).get(address)
     return bool(spec and spec.command)
+
+
+def writable_coils(model_id: str) -> frozenset[int]:
+    try:
+        return _COIL_SPECS[model_id]
+    except KeyError:
+        raise WriteRejected(f"Unknown model for coil writes: {model_id!r}") from None
+
+
+def validate_coil_write(model_id: str, address: int) -> None:
+    """Raise WriteRejected unless the coil is writable for this model."""
+    if type(address) is not int:
+        raise WriteRejected(f"Modbus coil write address not permitted: {address!r}")
+    if address not in writable_coils(model_id):
+        raise WriteRejected(f"Modbus coil write address not permitted: {address!r}")
 
 
 def validate_write(model_id: str, address: int, value: int) -> WriteSpec:
