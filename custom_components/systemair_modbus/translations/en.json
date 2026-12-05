@@ -276,6 +276,28 @@
           "contactor": "Contactor",
           "unknown": "Unknown"
         }
+      },
+      "active_alarms": {
+        "name": "Active alarms",
+        "state": {
+          "none": "None",
+          "multiple": "Multiple active",
+          "filter": "Filter",
+          "fan": "Fan",
+          "rotor": "Rotor",
+          "frost": "Frost",
+          "pcu_pb": "PCU-PB",
+          "emergency_thermostat": "Emergency thermostat",
+          "damper": "Damper",
+          "low_supply_temperature": "Low supply temperature",
+          "defrost": "Defrost",
+          "rh_sensor": "RH sensor",
+          "supply_air_sensor": "Supply air sensor",
+          "extract_air_sensor": "Extract air sensor",
+          "exhaust_air_preheater_sensor": "Exhaust air/preheater sensor",
+          "over_temperature_frost_protection_sensor": "Over-temperature/frost protection sensor",
+          "outdoor_air_sensor": "Outdoor air sensor"
+        }
       }
     },
     "switch": {
@@ -453,6 +475,51 @@
       },
       "cd4_alarm_relay_active": {
         "name": "Alarm relay"
+      },
+      "cd4_alarm_filter": {
+        "name": "Filter alarm"
+      },
+      "cd4_alarm_fan": {
+        "name": "Fan alarm"
+      },
+      "cd4_alarm_rotor": {
+        "name": "Rotor alarm"
+      },
+      "cd4_alarm_frost": {
+        "name": "Frost alarm"
+      },
+      "cd4_alarm_pcu_pb": {
+        "name": "PCU-PB alarm"
+      },
+      "cd4_alarm_emergency_thermostat": {
+        "name": "Emergency thermostat alarm"
+      },
+      "cd4_alarm_damper": {
+        "name": "Damper alarm"
+      },
+      "cd4_alarm_low_supply_temperature": {
+        "name": "Low supply temperature alarm"
+      },
+      "cd4_alarm_defrost": {
+        "name": "Defrost alarm"
+      },
+      "cd4_alarm_rh_sensor": {
+        "name": "RH sensor alarm"
+      },
+      "cd4_alarm_supply_air_sensor": {
+        "name": "Supply air sensor alarm"
+      },
+      "cd4_alarm_extract_air_sensor": {
+        "name": "Extract air sensor alarm"
+      },
+      "cd4_alarm_exhaust_air_preheater_sensor": {
+        "name": "Exhaust air/preheater sensor alarm"
+      },
+      "cd4_alarm_over_temperature_frost_protection_sensor": {
+        "name": "Over-temperature/frost protection sensor alarm"
+      },
+      "cd4_alarm_outdoor_air_sensor": {
+        "name": "Outdoor air sensor alarm"
       },
       "cd4_manual_fan_stop_allowed": {
         "name": "Manual fan stop allowed"

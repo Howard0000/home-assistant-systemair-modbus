@@ -11,7 +11,27 @@ from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN
 from .entity import SystemairBaseEntity
+from .models.cd4 import CD4_ALARM_BITS
 from .models.save import ALARM_ACTIVE_STATES
+
+# Icons for the CD4 detailed alarm binary sensors, keyed by alarm key.
+CD4_ALARM_ICONS: dict[str, str] = {
+    "filter": "mdi:air-filter",
+    "fan": "mdi:fan-alert",
+    "rotor": "mdi:rotate-3d-variant",
+    "frost": "mdi:snowflake-alert",
+    "pcu_pb": "mdi:flash-alert-outline",
+    "emergency_thermostat": "mdi:thermometer-alert",
+    "damper": "mdi:valve",
+    "low_supply_temperature": "mdi:thermometer-low",
+    "defrost": "mdi:snowflake-melt",
+    "rh_sensor": "mdi:water-percent-alert",
+    "supply_air_sensor": "mdi:thermometer-alert",
+    "extract_air_sensor": "mdi:thermometer-alert",
+    "exhaust_air_preheater_sensor": "mdi:thermometer-alert",
+    "over_temperature_frost_protection_sensor": "mdi:thermometer-alert",
+    "outdoor_air_sensor": "mdi:thermometer-alert",
+}
 
 
 async def async_setup_entry(
@@ -24,62 +44,81 @@ async def async_setup_entry(
     model = coordinator.model
 
     if getattr(model, "model_id", None) == "legacy_cd4":
-        async_add_entities(
-            [
-                BoolFromRegister(
+        entities: list = [
+            BoolFromRegister(
+                entry,
+                coordinator,
+                source_key="rotor_relay_active",
+                translation_key="cd4_rotor_active",
+                icon="mdi:rotate-3d-variant",
+            ),
+            BoolFromRegister(
+                entry,
+                coordinator,
+                source_key="alarm_relay_active",
+                translation_key="cd4_alarm_relay_active",
+                icon="mdi:alert-circle",
+                device_class=BinarySensorDeviceClass.PROBLEM,
+            ),
+            BoolFromRegister(
+                entry,
+                coordinator,
+                source_key="fan_manual_stop_allowed_register",
+                translation_key="cd4_manual_fan_stop_allowed",
+                icon="mdi:fan-off",
+                entity_category=EntityCategory.DIAGNOSTIC,
+                enabled_default=False,
+            ),
+            BitFromRegister(
+                entry,
+                coordinator,
+                source_key="pcu_pb_relays",
+                bit=0,
+                translation_key="cd4_preheater_active",
+                icon="mdi:radiator",
+                entity_category=EntityCategory.DIAGNOSTIC,
+                enabled_default=False,
+            ),
+            BitFromRegister(
+                entry,
+                coordinator,
+                source_key="pcu_pb_relays",
+                bit=1,
+                translation_key="cd4_reheater_active",
+                icon="mdi:radiator",
+            ),
+            BitFromRegister(
+                entry,
+                coordinator,
+                source_key="pcu_pb_relays",
+                bit=2,
+                translation_key="cd4_heater_relay_active",
+                icon="mdi:heating-coil",
+                entity_category=EntityCategory.DIAGNOSTIC,
+                enabled_default=False,
+            ),
+        ]
+
+        # Detailed alarm causes decoded from REG_ALARMS_ALL_DETAILED.
+        # Only the filter alarm is enabled by default; the rest are opt-in
+        # diagnostic entities for users who want per-alarm history.
+        for bit, alarm_key in CD4_ALARM_BITS:
+            is_filter = alarm_key == "filter"
+            entities.append(
+                BitFromRegister(
                     entry,
                     coordinator,
-                    source_key="rotor_relay_active",
-                    translation_key="cd4_rotor_active",
-                    icon="mdi:rotate-3d-variant",
-                ),
-                BoolFromRegister(
-                    entry,
-                    coordinator,
-                    source_key="alarm_relay_active",
-                    translation_key="cd4_alarm_relay_active",
-                    icon="mdi:alert-circle",
+                    source_key="alarms_detailed",
+                    bit=bit,
+                    translation_key=f"cd4_alarm_{alarm_key}",
+                    icon=CD4_ALARM_ICONS.get(alarm_key, "mdi:alert-circle"),
                     device_class=BinarySensorDeviceClass.PROBLEM,
-                ),
-                BoolFromRegister(
-                    entry,
-                    coordinator,
-                    source_key="fan_manual_stop_allowed_register",
-                    translation_key="cd4_manual_fan_stop_allowed",
-                    icon="mdi:fan-off",
-                    entity_category=EntityCategory.DIAGNOSTIC,
-                    enabled_default=False,
-                ),
-                BitFromRegister(
-                    entry,
-                    coordinator,
-                    source_key="pcu_pb_relays",
-                    bit=0,
-                    translation_key="cd4_preheater_active",
-                    icon="mdi:radiator",
-                    entity_category=EntityCategory.DIAGNOSTIC,
-                    enabled_default=False,
-                ),
-                BitFromRegister(
-                    entry,
-                    coordinator,
-                    source_key="pcu_pb_relays",
-                    bit=1,
-                    translation_key="cd4_reheater_active",
-                    icon="mdi:radiator",
-                ),
-                BitFromRegister(
-                    entry,
-                    coordinator,
-                    source_key="pcu_pb_relays",
-                    bit=2,
-                    translation_key="cd4_heater_relay_active",
-                    icon="mdi:heating-coil",
-                    entity_category=EntityCategory.DIAGNOSTIC,
-                    enabled_default=False,
-                ),
-            ]
-        )
+                    entity_category=None if is_filter else EntityCategory.DIAGNOSTIC,
+                    enabled_default=is_filter,
+                )
+            )
+
+        async_add_entities(entities)
         return
 
     # SAVE
