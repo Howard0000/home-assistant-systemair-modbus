@@ -93,7 +93,10 @@
         "name": "Beregnet fuktopptak"
       },
       "heat_recovery": {
-        "name": "Varmegjenvinning"
+        "name": "Varmegjenvinner – utgang"
+      },
+      "heat_recovery_efficiency": {
+        "name": "Varmegjenvinning – virkningsgrad"
       },
       "calculated_exhaust_temperature": {
         "name": "Beregnet avkasttemperatur"

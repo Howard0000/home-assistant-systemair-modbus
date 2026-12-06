@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
@@ -42,7 +42,8 @@ def _pretty_reg_name(key: str) -> str:
         "room_temperature": "Room temperature",
         "free_cooling_enable": "Free cooling active",
         "eco_mode_enable": "Eco mode active",
-        "heat_recovery": "Heat recovery",
+        "heat_recovery": "Heat exchanger output",
+        "heat_recovery_efficiency": "Heat recovery efficiency",
         "filter_alarm": "Filter alarm",
         "filter_warning_alarm": "Filter warning",
         "calculated_moisture_extraction": "Calculated moisture extraction",
@@ -386,6 +387,7 @@ async def async_setup_entry(
     entities.append(SystemairSaveSystemTypeSensor(coordinator, entry))
 
     entities.append(SystemairCalculatedExhaustTemperature(coordinator, entry))
+    entities.append(SystemairHeatRecoveryEfficiency(coordinator, entry))
     async_add_entities(entities)
 
 
@@ -503,10 +505,16 @@ class SystemairSaveSystemTypeSensor(SystemairBaseEntity, SensorEntity):
 class SystemairCalculatedExhaustTemperature(SystemairBaseEntity, SensorEntity):
     """Calculated exhaust/avkast air temperature (estimated).
 
-    This is NOT a real Modbus value. It is estimated from:
+    This is NOT a real Modbus value. It is estimated from the measured
+    temperatures by an energy balance across the heat exchanger:
       - outdoor_temperature
       - extract_temperature
-      - heat_recovery (%)
+      - supply_temperature
+
+    The balance assumes equal supply and extract air mass flow, which is
+    the normal case for this balanced ventilation unit. A re-heater adds
+    heat after the exchanger, so when the heater is active the estimate is
+    slightly low.
     """
 
     _attr_translation_key = "calculated_exhaust_temperature"
@@ -527,12 +535,38 @@ class SystemairCalculatedExhaustTemperature(SystemairBaseEntity, SensorEntity):
         try:
             outdoor = float(data.get("outdoor_temperature"))
             extract = float(data.get("extract_temperature"))
-            recovery = float(data.get("heat_recovery"))
+            supply = float(data.get("supply_temperature"))
 
-            value = extract - ((extract - outdoor) * (recovery / 100.0))
+            # Heat given up by the extract air equals the heat taken up by
+            # the supply air: extract - exhaust = supply - outdoor.
+            value = extract + outdoor - supply
             return round(value, 1)
         except (TypeError, ValueError):
             return None
+
+
+class SystemairHeatRecoveryEfficiency(SystemairBaseEntity, SensorEntity):
+    """Temperature-based heat recovery efficiency (estimated).
+
+    This is NOT a real Modbus value. The heat_recovery register is the heat
+    exchanger AO state (rotor drive signal), not the recovery rate.
+    """
+
+    _attr_translation_key = "heat_recovery_efficiency"
+    _attr_native_unit_of_measurement = "%"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:heat-wave"
+    _attr_entity_registry_enabled_default = True
+
+    def __init__(self, coordinator, entry: ConfigEntry) -> None:
+        super().__init__(entry, coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_heat_recovery_efficiency"
+        self._attr_suggested_object_id = "save_heat_recovery_efficiency"
+
+    @property
+    def native_value(self):
+        return (self.coordinator.data or {}).get("heat_recovery_efficiency")
+
 
 class SerialDiagnosticSensor(SystemairBaseEntity, SensorEntity):
     """Expose selected Modbus RTU diagnostics."""

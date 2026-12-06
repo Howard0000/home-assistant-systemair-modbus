@@ -489,4 +489,32 @@ class SaveModel:
         out["exhaust_air_flow_rate"] = round(p_e * factor) if factor is not None else None
         out["supply_air_flow_rate"] = round(p_s * factor) if factor is not None else None
 
+        # ------------------------------------------------------------
+        # Heat recovery efficiency (temperature based)
+        # ------------------------------------------------------------
+        # The heat_recovery register (14102) is the heat exchanger AO state,
+        # i.e. the rotor drive signal, not the recovery rate. The real
+        # efficiency is the temperature rise across the exchanger divided by
+        # the extract/outdoor temperature difference. The re-heater adds to
+        # the supply temperature, so with the heater active this is an
+        # upper-bound estimate; in normal operation the heater is off and it
+        # is exact.
+        def _to_float(value: Any) -> float | None:
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                return None
+
+        oat = _to_float(data.get("outdoor_temperature"))
+        sat = _to_float(data.get("supply_temperature"))
+        eat = _to_float(data.get("extract_temperature"))
+
+        if None in (oat, sat, eat) or (eat - oat) <= 0.5:
+            out["heat_recovery_efficiency"] = None
+        else:
+            efficiency = (sat - oat) / (eat - oat) * 100.0
+            out["heat_recovery_efficiency"] = round(
+                max(0.0, min(100.0, efficiency)), 1
+            )
+
         return out
