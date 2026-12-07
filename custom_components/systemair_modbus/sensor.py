@@ -11,6 +11,7 @@ from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN
 from .entity import SystemairBaseEntity
+from .models.cd4 import CD4_ALARM_BITS
 
 
 # Prefixes we want to strip from internal keys to make nicer names/object_ids.
@@ -218,6 +219,9 @@ CD4_BINARY_SENSOR_SOURCE_KEYS: set[str] = {
 # exposed as duplicate numeric sensors.
 CD4_INTERNAL_SENSOR_KEYS: set[str] = {
     "pcu_pb_relays",
+    # Bit-per-alarm cause bitfield; consumed by the CD4 alarm binary sensors
+    # and the combined active_alarms text sensor instead of a numeric sensor.
+    "alarms_detailed",
     # Bit-per-input digital input state; consumed by the CD4 digital input
     # switches instead of numeric sensors.
     "di_physical_inputs",
@@ -368,6 +372,7 @@ async def async_setup_entry(
         # Do not expose SAVE-style "mode_status_text" as a separate Mode sensor.
         # REG_FAN_SPEED_LEVEL only represents Stop/Low/Normal/High, while
         # fan_speed_level_cd already exposes the actual active fan level.
+        entities.append(SystemairCd4ActiveAlarmsSensor(coordinator, entry))
         async_add_entities(entities)
         return
 
@@ -482,6 +487,33 @@ class SystemairDerivedSensor(SystemairBaseEntity, SensorEntity):
     @property
     def native_value(self):
         return self.coordinator.data.get(self._key)
+
+
+class SystemairCd4ActiveAlarmsSensor(SystemairBaseEntity, SensorEntity):
+    """CD4 combined alarm sensor.
+
+    State is a translatable enum key: "none", a single alarm key, or
+    "multiple". The comma-separated detail text is exposed as an attribute.
+    """
+
+    _attr_translation_key = "active_alarms"
+    _attr_icon = "mdi:alert-circle-outline"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["none", "multiple"] + [key for _bit, key in CD4_ALARM_BITS]
+
+    def __init__(self, coordinator, entry: ConfigEntry) -> None:
+        super().__init__(entry, coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_derived_active_alarms"
+        self._attr_suggested_object_id = "save_active_alarms"
+
+    @property
+    def native_value(self):
+        return self.coordinator.data.get("active_alarms")
+
+    @property
+    def extra_state_attributes(self):
+        detail = self.coordinator.data.get("active_alarms_detail")
+        return {"alarms": detail} if detail else {}
 
 
 class SystemairSaveSystemTypeSensor(SystemairBaseEntity, SensorEntity):
