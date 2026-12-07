@@ -83,6 +83,8 @@ These changes are available in **v2.1.0-beta.1**. The stable version is still 2.
 - Correct filter alarm status when an alarm is acknowledged but still active.
 - Supply-air setpoint 12–30 °C.
 - **CD4:** digital inputs (for example a fireplace function) can be controlled from Home Assistant (from beta.3).
+- **CD4:** detailed alarms, with one sensor per alarm and a sensor showing the active alarms (from beta.4).
+- **SAVE:** new heat recovery efficiency sensor, and corrected heat exchanger and calculated exhaust temperature sensors (from beta.4).
 - Requires Home Assistant **2026.10** or newer.
 
 See [CHANGELOG.md](CHANGELOG.md) for details.
@@ -410,10 +412,11 @@ heater-dependent 12--22 °C and 15--19 °C temperature ranges, heat-recovery
 status, electrical reheater status, fan control and general CD4 behaviour.
 
 Special thanks to [**technot80**](https://github.com/technot80) for
-safer Modbus TCP writes and the SAVE Connect 2.0 HTTP API connection.
+safer Modbus TCP writes, the SAVE Connect 2.0 HTTP API connection and
+the corrected heat recovery sensors.
 
 Special thanks to [**ChristopherSkarsethstuen**](https://github.com/ChristopherSkarsethstuen)
-for CD4 digital input control, and to [**egilje**](https://github.com/egilje)
+for CD4 digital input control and detailed alarms, and to [**egilje**](https://github.com/egilje)
 for the fireplace request and finding the coil address.
 
 Special thanks to [**francisrath**](https://github.com/francisrath) for
