@@ -166,7 +166,11 @@ class Cd4Model:
 
     # Coil write contract (single source), parallel to WRITE_SPECS.
     # Coils are boolean, so the contract is the set of writable coil offsets.
-    WRITABLE_COILS: frozenset[int] = frozenset(DIGITAL_INPUT_COILS.values())
+    # DI4 (heater on/off) has no switch and is deliberately not writable:
+    # least privilege for the write contract.
+    WRITABLE_COILS: frozenset[int] = frozenset(
+        coil for di, coil in DIGITAL_INPUT_COILS.items() if di != 4
+    )
 
     # Inputs exposed as switch entities. DI4 (heater on/off) is deliberately
     # not exposed: switching the heater is a sensitive operation best left to

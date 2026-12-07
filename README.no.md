@@ -82,6 +82,8 @@ Disse endringene finnes i **v2.1.0-beta.1**. Den stabile versjonen er fortsatt 2
 - Riktig status for filteralarm når alarmen er kvittert, men fortsatt aktiv.
 - Tilluftssetpunkt 12–30 °C.
 - **CD4:** digitale innganger (for eksempel peisfunksjon) kan styres fra Home Assistant (fra beta.3).
+- **CD4:** detaljerte alarmer, med egen sensor for hver alarm og en sensor som viser aktive alarmer (fra beta.4).
+- **SAVE:** ny sensor for varmegjenvinningsgrad, og rettet sensor for varmeveksler og beregnet avkasttemperatur (fra beta.4).
 - Krever Home Assistant **2026.10** eller nyere.
 
 Se [CHANGELOG.md](CHANGELOG.md) for detaljer.
@@ -388,11 +390,11 @@ varmegjenvinningsstatus, elektrisk ettervarmestatus, viftestyring og
 generell CD4-oppførsel.
 
 Spesiell takk til [**technot80**](https://github.com/technot80) for
-sikrere skriving over Modbus TCP og tilkoblingen via HTTP-API-et i
-SAVE Connect 2.0.
+sikrere skriving over Modbus TCP, tilkoblingen via HTTP-API-et i
+SAVE Connect 2.0 og rettelsen av varmegjenvinningssensorene.
 
 Spesiell takk til [**ChristopherSkarsethstuen**](https://github.com/ChristopherSkarsethstuen)
-for styring av de digitale inngangene på CD4, og til
+for styring av de digitale inngangene og detaljerte alarmer på CD4, og til
 [**egilje**](https://github.com/egilje) for ønsket om peisstyring og
 funnet av coil-adressen.
 

@@ -5,16 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.1.0-beta.4] – unreleased
 
 ### Added
 
-- **SAVE:** *Heat recovery efficiency* sensor (%), calculated from the outdoor, supply and extract air temperatures.
+- **SAVE:** *Heat recovery efficiency* sensor (%), calculated from the outdoor, supply and extract air temperatures. Contributed by @technot80 (#113).
+- **CD4:** Detailed alarms from the unit's alarm register. One binary sensor per alarm; *Filter alarm* is enabled by default, the others are disabled diagnostic sensors. A new *Active alarms* sensor shows the active alarm, or *Multiple active* when more than one is active. Contributed by @ChristopherSkarsethstuen (#112).
 
 ### Fixed
 
-- **SAVE:** The *Heat recovery* sensor read the heat exchanger analog output (the rotor drive signal), not the recovery rate. It is now named *Heat exchanger output*.
-- **SAVE:** *Calculated exhaust air temperature* treated the heat exchanger output as an efficiency. It now uses an energy balance on the measured temperatures.
+- **SAVE:** The *Heat recovery* sensor read the heat exchanger analog output (the rotor drive signal), not the recovery rate. It is now named *Heat exchanger output*. Contributed by @technot80 (#113).
+- **SAVE:** *Calculated exhaust air temperature* treated the heat exchanger output as an efficiency. It now uses an energy balance on the measured temperatures. Contributed by @technot80 (#113).
+- **Modbus TCP:** If the unit rejects a block read because one register in it is not supported, the registers are now read one by one. Unsupported registers are logged once and skipped, and the rest of the block is still read. Before, one unsupported register made the whole block unavailable. Busy replies and connection errors do not mark any register as unsupported.
+
+### Changed
+
+- **CD4:** The DI4 coil (heater on/off) is no longer accepted by the shared write contract. It has no switch in Home Assistant, so it should not be writable.
+
+### Tested
+
+- SAVE with Modbus TCP: *Heat recovery efficiency* checked against the measured temperatures.
+- CD4 simulator: detailed alarms with no alarm, rotor alarm only, and filter and rotor alarms together; existing entities unchanged.
+- Rotor alarm on a real CD4 VTR300 over Modbus TCP by @ChristopherSkarsethstuen.
+- Local tests: block read fallback with an unsupported register, a busy reply and a timeout.
 
 ## [2.1.0-beta.3] – unreleased
 

@@ -104,6 +104,11 @@ class ModbusTcpClient:
         self._max_batch_size: int | None = profile["max_batch_size"]
         self._bridge_holes: bool = bool(profile["bridge_holes"])
         self._force_input_as_holding: bool = bool(profile["force_input_as_holding"])
+        # Registers the unit answered with a Modbus exception when read one by
+        # one (e.g. a register missing on older firmware). They are skipped on
+        # later polls so one unsupported register never hides its neighbours.
+        # Cleared when the integration is reloaded.
+        self._unsupported_regs: set[tuple[str, int]] = set()
 
         self._use_queue: bool = bool(profile.get("use_queue", False))
         self._pacing_s: float = float(profile.get("pacing_s", 0.0) or 0.0)
@@ -539,6 +544,10 @@ class ModbusTcpClient:
 
             group_type: "holding" | "input" (the *logical* type from the register map).
             """
+            group = [
+                d for d in group
+                if (group_type, int(d["address"])) not in self._unsupported_regs
+            ]
             if not group:
                 return
 
@@ -584,6 +593,75 @@ class ModbusTcpClient:
                     s += c
                     remaining -= c
                 return out
+
+            def store(defs: list[dict[str, Any]], regs: list[int], r_start: int, r_count: int) -> None:
+                """Decode the values in ``defs`` fully covered by this response."""
+                for d in defs:
+                    key = d.get("key")
+                    addr = int(d["address"])
+                    reg_len = self._reg_len(d.get("data_type", "int16"))
+
+                    # Only decode values fully covered by this sub-range
+                    if addr < r_start or (addr + reg_len) > (r_start + r_count):
+                        continue
+
+                    idx = addr - r_start
+                    dt = d.get("data_type", "int16")
+                    raw = self._decode_registers(regs, idx, dt)
+                    if raw is None:
+                        continue
+
+                    scale = float(d.get("scale", 1.0) or 1.0)
+                    offset = float(d.get("offset", 0.0) or 0.0)
+                    val: Any = raw * scale + offset
+
+                    precision = d.get("precision")
+                    if precision is not None:
+                        try:
+                            val = round(float(val), int(precision))
+                        except Exception:  # noqa: BLE001
+                            pass
+
+                    if key:
+                        results[key] = val
+
+            async def read_individually(
+                defs: list[dict[str, Any]], fn_name: str, r_start: int, r_count: int
+            ) -> None:
+                """The unit rejected a multi-register read: read each value alone.
+
+                Only used when the unit answered with a Modbus exception (not on
+                timeouts or lost connections), so one unsupported register does
+                not make its neighbours unknown. Registers that are rejected on
+                their own are remembered and skipped on later polls.
+                """
+                for d in defs:
+                    addr = int(d["address"])
+                    reg_len = self._reg_len(d.get("data_type", "int16"))
+                    if addr < r_start or (addr + reg_len) > (r_start + r_count):
+                        continue
+                    try:
+                        rr_one = await self._do_read(fn_name, addr, reg_len)
+                    except Exception as e:  # noqa: BLE001
+                        _LOGGER.debug("Single read exception (%s) @%s: %s", fn_name, addr, e)
+                        return  # transport problem: stop, try again next poll
+                    if rr_one is None:
+                        return
+                    if rr_one.isError():
+                        # Only a definite "not here" answer marks a register as
+                        # unsupported: 1 illegal function, 2 illegal data
+                        # address, 3 illegal data value. Busy (6) and gateway
+                        # errors (10, 11) are temporary: just skip this poll.
+                        code = getattr(rr_one, "exception_code", None)
+                        if code in (1, 2, 3):
+                            self._unsupported_regs.add((group_type, addr))
+                            _LOGGER.info(
+                                "Register %s (%s) is not supported by this unit; it will be skipped",
+                                addr,
+                                d.get("key"),
+                            )
+                        continue
+                    store([d], list(rr_one.registers), addr, reg_len)
 
             for b in batches:
                 start = min(int(d["address"]) for d in b)
@@ -640,43 +718,18 @@ class ModbusTcpClient:
                                     _LOGGER.debug("Read exception (%s): %s", fn_name, exc)
                                 if exc2 is not None:
                                     _LOGGER.debug("Fallback exception (read_holding_registers): %s", exc2)
+                                if exc is None and len(b) > 1:
+                                    await read_individually(b, fn_name, r_start, r_count)
                                 continue
                         else:
                             _LOGGER.debug("Modbus read error %s @%s len=%s", fn_name, r_start, r_count)
                             if exc is not None:
                                 _LOGGER.debug("Read exception (%s): %s", fn_name, exc)
+                            if exc is None and len(b) > 1:
+                                await read_individually(b, fn_name, r_start, r_count)
                             continue
 
-                    regs = list(rr.registers)
-
-                    for d in b:
-                        key = d.get("key")
-                        addr = int(d["address"])
-                        reg_len = self._reg_len(d.get("data_type", "int16"))
-
-                        # Only decode values fully covered by this sub-range
-                        if addr < r_start or (addr + reg_len) > (r_start + r_count):
-                            continue
-
-                        idx = addr - r_start
-                        dt = d.get("data_type", "int16")
-                        raw = self._decode_registers(regs, idx, dt)
-                        if raw is None:
-                            continue
-
-                        scale = float(d.get("scale", 1.0) or 1.0)
-                        offset = float(d.get("offset", 0.0) or 0.0)
-                        val: Any = raw * scale + offset
-
-                        precision = d.get("precision")
-                        if precision is not None:
-                            try:
-                                val = round(float(val), int(precision))
-                            except Exception:  # noqa: BLE001
-                                pass
-
-                        if key:
-                            results[key] = val
+                    store(b, list(rr.registers), r_start, r_count)
 
         # Read holding registers first
         await read_group(holding, "holding")
