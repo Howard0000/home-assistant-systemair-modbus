@@ -254,10 +254,27 @@ class HttpModbusClient:
 
         words: dict[int, int] = {}
         for key, value in payload.items():
+            # Only whole numbers are register values. Reject booleans and
+            # decimals instead of truncating them (1.9 -> 1, true -> 1).
+            if isinstance(value, bool):
+                continue
+            if isinstance(value, float):
+                if not value.is_integer():
+                    continue
+                value = int(value)
             try:
-                words[int(key)] = int(value)
+                word = int(value)
+                address = int(key)
             except (TypeError, ValueError):
                 continue
+            # A register is 16 bits. The API may send signed values (e.g.
+            # -50 for -5.0 °C), so accept -32768..65535. Anything outside is
+            # not a valid register value and is treated as missing instead
+            # of being masked into a wrong number (65536 would become 0).
+            if not -0x8000 <= word <= 0xFFFF:
+                _LOGGER.debug("Connect 2.0 register %s: ignoring out-of-range value %r", key, value)
+                continue
+            words[address] = word
         return words
 
     def _decode_register(

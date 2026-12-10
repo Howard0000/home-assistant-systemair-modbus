@@ -41,6 +41,7 @@ from .const import (
     DEFAULT_PORT,
     DEFAULT_SLAVE,
     DEFAULT_SCAN_INTERVAL,
+    MIN_SCAN_INTERVAL,
     SUPPORTED_MODELS,
     UNIT_MODEL_QV_MAX,
 )
@@ -89,6 +90,9 @@ def _valid_host(host: str) -> bool:
 
 
 _LOGGER = logging.getLogger(__name__)
+
+# Polling interval in seconds: whole number, at least MIN_SCAN_INTERVAL.
+SCAN_INTERVAL_VALIDATOR = vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL))
 
 
 async def _tcp_probe(host: str, port: int, timeout_s: float = 3.0) -> None:
@@ -266,7 +270,7 @@ class SystemairModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Required(CONF_PORT, default=CONNECT2_DEFAULT_PORT): vol.All(
                 vol.Coerce(int), vol.Range(min=1, max=65535)
             ),
-            vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.Coerce(int),
+            vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): SCAN_INTERVAL_VALIDATOR,
         })
 
     async def _async_validate_connect2(self, *, host: str, port: int) -> None:
@@ -374,7 +378,7 @@ class SystemairModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_HOST): str,
                 vol.Required(CONF_PORT, default=DEFAULT_PORT): vol.Coerce(int),
                 vol.Required(CONF_SLAVE, default=DEFAULT_SLAVE): NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)),
-                vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.Coerce(int),
+                vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): SCAN_INTERVAL_VALIDATOR,
             }
         )
 
@@ -440,7 +444,7 @@ class SystemairOptionsFlow(config_entries.OptionsFlow):
         # Connect 2.0 has no gateway profile; hide it exactly like RTU.
         if not is_rtu and not is_connect2:
             fields[vol.Required(CONF_GATEWAY_PROFILE, default=current_profile)] = GATEWAY_PROFILE_SELECTOR
-        fields[vol.Required(CONF_SCAN_INTERVAL, default=current_scan)] = vol.Coerce(int)
+        fields[vol.Required(CONF_SCAN_INTERVAL, default=current_scan)] = SCAN_INTERVAL_VALIDATOR
         # Connect 2.0 is pre-addressed: no slave id.
         if not is_connect2:
             fields[vol.Required(CONF_SLAVE, default=current_slave)] = NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX))

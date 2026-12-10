@@ -8,6 +8,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .const import MIN_SCAN_INTERVAL
 from .modbus import ModbusTcpClient
 from .derived import compute_derived
 from .model_identity import read_save_model_name
@@ -28,12 +29,19 @@ class SystemairCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER,
             name=name,
             update_method=self._async_update_data,
-            update_interval=timedelta(seconds=scan_interval_s),
+            # Existing entries may hold a shorter interval saved before the
+            # minimum existed; enforce it here without rewriting the entry.
+            update_interval=timedelta(seconds=max(MIN_SCAN_INTERVAL, int(scan_interval_s))),
         )
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
             base = await self.client.read_register_map([r.__dict__ for r in self.model.REGISTERS])
+            # No register answered at all (gateway or unit unreachable): fail the
+            # poll so entities become unavailable instead of showing derived
+            # values computed from missing data. Partial results are still used.
+            if not base:
+                raise RuntimeError("no register data received from the unit")
             # Optional model text is cached on success, retried after startup failures.
             if getattr(self.model, "model_id", None) == "save":
                 self._save_model_text = await read_save_model_name(

@@ -60,7 +60,16 @@ def _update_detected_device_name(hass: HomeAssistant, entry: ConfigEntry, coordi
         registry.async_update_device(device.id, name=desired)
 
 
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload the entry so changed options (polling interval etc.) take effect."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    # Apply changed options without a Home Assistant restart. Registered first
+    # so it is removed again on unload (and on a failed setup).
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+
     if entry.data.get("connection_type") == "aux2":
         from .serial_transport import SerialModbusTransport
         from .serial_coordinator import SerialModbusCoordinator

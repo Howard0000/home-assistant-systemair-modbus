@@ -395,16 +395,17 @@ class SystemairVTRClimate(SystemairBaseEntity, ClimateEntity):
         await self.coordinator.async_request_refresh()
 
     @property
-    def native_target_temperature(self) -> float:
-        return float(self.coordinator.data.get("supply_air_setpoint") or 20.0)
+    def native_target_temperature(self) -> float | None:
+        # Missing setpoint is shown as unknown, never as an invented 20.0 °C.
+        return self._get_float("supply_air_setpoint", None)
 
     @property
-    def native_current_temperature(self) -> float:
+    def native_current_temperature(self) -> float | None:
         supply = self._get_float("supply_temperature", None)
         if supply is not None:
             return supply
-        exhaust = self._get_float("exhaust_temperature", 20.0)
-        return exhaust if exhaust is not None else 20.0
+        # Missing temperature is shown as unknown, never as an invented 20.0 °C.
+        return self._get_float("exhaust_temperature", None)
 
     async def async_set_temperature(self, **kwargs) -> None:
         if (val := kwargs.get("temperature")) is None:

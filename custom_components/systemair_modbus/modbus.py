@@ -201,18 +201,25 @@ class ModbusTcpClient:
             self._worker_task = asyncio.create_task(self._queue_worker(), name="systemair_modbus_queue_worker")
 
     async def _stop_queue_worker(self) -> None:
-        if self._worker_task is None:
+        task = self._worker_task
+        if task is None:
             return
-        self._stop_worker.set()
-        try:
-            self._worker_task.cancel()
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            await asyncio.wait_for(asyncio.shield(self._worker_task), timeout=1.0)
-        except Exception:  # noqa: BLE001
-            pass
         self._worker_task = None
+        self._stop_worker.set()
+        task.cancel()
+        # asyncio.wait() does not raise when the worker ends cancelled, so the
+        # worker's CancelledError cannot abort async_close() before the client
+        # is closed. A cancellation of the caller itself still propagates.
+        await asyncio.wait({task}, timeout=1.0)
+        if task.done() and not task.cancelled():
+            task.exception()  # mark as retrieved; nothing to report on shutdown
+        # Requests still waiting in the queue will never run: fail them so
+        # their callers do not wait forever.
+        queue = self._queue
+        while queue is not None and not queue.empty():
+            _op_name, _op, fut = queue.get_nowait()
+            if not fut.done():
+                fut.set_exception(ConnectionError("Modbus client closed"))
         self._queue = None
 
     async def _queue_worker(self) -> None:
@@ -231,10 +238,16 @@ class ModbusTcpClient:
 
             try:
                 result = await op_coro_factory()
-                if not fut.cancelled():
+                if not fut.done():
                     fut.set_result(result)
+            except asyncio.CancelledError:
+                # The worker is being stopped while this request runs: tell
+                # the caller instead of leaving it waiting forever.
+                if not fut.done():
+                    fut.set_exception(ConnectionError("Modbus client closed"))
+                raise
             except Exception as e:  # noqa: BLE001
-                if not fut.cancelled():
+                if not fut.done():
                     fut.set_exception(e)
             finally:
                 # Always account for dequeued work, including cancellation.

@@ -84,6 +84,7 @@ Disse endringene finnes i **v2.1.0-beta.1**. Den stabile versjonen er fortsatt 2
 - **CD4:** digitale innganger (for eksempel peisfunksjon) kan styres fra Home Assistant (fra beta.3).
 - **CD4:** detaljerte alarmer, med egen sensor for hver alarm og en sensor som viser aktive alarmer (fra beta.4).
 - **SAVE:** ny sensor for varmegjenvinningsgrad, og rettet sensor for varmeveksler og beregnet avkasttemperatur (fra beta.4).
+- Stabilitetsrettinger: entitetene blir utilgjengelige når aggregatet ikke svarer, manglende verdier vises som ukjent i stedet for oppdiktede tall, og oppdateringsintervallet er minst 10 sekunder (fra beta.5).
 - Krever Home Assistant **2026.10** eller nyere.
 
 Se [CHANGELOG.md](CHANGELOG.md) for detaljer.

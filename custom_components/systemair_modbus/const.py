@@ -23,6 +23,9 @@ DEFAULT_GATEWAY_PROFILE = GATEWAY_PROFILE_GENERIC  # evt. bytt til SAVE_CONNECT 
 DEFAULT_PORT = 502
 DEFAULT_SLAVE = 1
 DEFAULT_SCAN_INTERVAL = 30  # seconds
+# Lowest allowed polling interval for all connection types (Modbus RTU has
+# always used 10 s). Protects the unit and gateway from being flooded.
+MIN_SCAN_INTERVAL = 10  # seconds
 
 PLATFORMS: list[str] = ["sensor", "binary_sensor", "switch", "select", "number", "climate", "button"]
 

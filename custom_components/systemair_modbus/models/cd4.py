@@ -20,6 +20,11 @@ def r(modbus_offset: int) -> int:
     return modbus_offset
 
 
+# A temperature input with no sensor connected reads -40.4 °C. Anything below
+# -40.0 °C is treated as "no sensor" (a real -40.0 °C is still shown).
+NO_SENSOR_BELOW_C = -40.0
+
+
 # REG_ALARMS_ALL_DETAILED bit layout (D24810 A007 section 7.14).
 # Ordered (bit, key) pairs; bit positions follow the documentation exactly.
 CD4_ALARM_BITS: tuple[tuple[int, str], ...] = (
@@ -637,6 +642,25 @@ class Cd4Model:
 
     def compute_derived(self, data: dict[str, Any]) -> dict[str, Any]:
         out: dict[str, Any] = {}
+
+        # Temperature inputs without a sensor connected read -40.4 °C
+        # (seen on VTR200/B with EC 4.02.00 and 5.09.00, where the panel shows
+        # "---" for the unused input; issues #96 and #97). Report such
+        # readings as unknown instead of a real temperature. The coordinators
+        # apply derived values on top of the raw values, so None here wins.
+        for key in (
+            "temperature_sensor_1",
+            "temperature_sensor_2",
+            "temperature_sensor_3",
+            "temperature_sensor_4",
+            "temperature_sensor_5",
+        ):
+            raw = data.get(key)
+            try:
+                if raw is not None and float(raw) < NO_SENSOR_BELOW_C:
+                    out[key] = None
+            except (TypeError, ValueError):
+                pass
 
         lvl_raw = data.get("manual_mode_command_register")
         try:
