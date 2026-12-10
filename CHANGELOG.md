@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0-beta.5] – unreleased
+
+This beta contains bug fixes only, no new functions.
+
+### Fixed
+
+- **All transports:** When the unit does not answer at all (for example the gateway or the RS485 connection is down), the entities now become unavailable. Before, the poll counted as successful and some values were calculated from missing data. If only some registers answer, those values are still used.
+- **SAVE:** Missing register values are no longer shown as invented numbers. Air flow showed 0 m³/h and the climate entity showed 20.0 °C when the value was missing; they now show as unknown.
+- **CD4:** A temperature input with no sensor connected showed −40.4 °C (for example the exhaust air sensor on VTR200/B, where the panel shows `---`). Readings below −40.0 °C are now shown as unknown. Reported by @eireit (#96) and @anbugge (#97).
+- **SAVE:** The *Stop* button set the fans to *Low* without telling the user when manual stop is not allowed by the unit. It now shows an error and writes nothing, like the fan, select and climate entities.
+- **Fan stop:** The rule for whether manual stop is allowed now only accepts exactly `1`. A value like `1.5` was counted as allowed.
+- **Options:** Changed options, such as the polling interval, now take effect immediately. Before, Home Assistant had to be restarted.
+- **SAVE Connect gateway profile:** Unloading or reloading the integration while a request was in progress stopped before the connection was closed, and requests still in the queue waited forever. The connection is now always closed, and unfinished requests end with an error.
+- **SAVE Connect 2.0:** Values that are not valid 16-bit register values (outside the range, decimals or true/false) are treated as missing. Before, they were turned into a wrong number (65536 became 0, 1.9 became 1).
+
+### Changed
+
+- **All transports:** The polling interval must be at least 10 seconds (Modbus RTU already had this limit). Existing entries with a shorter interval use 10 seconds. The default is still 30 seconds.
+- **SAVE:** The heat recovery efficiency sensor is now named *Heat recovery efficiency (calculated)*. The supply air sensor measures after the reheater, so while the reheater is running the value is an upper estimate. A result outside 0–100 % is shown as unknown instead of being cut to 0 % or 100 %. The sensor and *Calculated exhaust air temperature* have two new attributes, `reheater_active` and `reheater_output_percent`. Entity IDs are unchanged. Follow-up to #113.
+
+### Tested
+
+- CD4 simulator over Modbus TCP: entities become unavailable when the simulator is stopped and recover when it is started again; the SAVE entry is unaffected.
+- SAVE VTR 500 over Modbus TCP: *Stop* button shows the error when stop is not allowed; renamed efficiency sensor keeps its entity ID and shows the reheater attributes; polling interval below 10 seconds is rejected; options take effect without restart.
+- Local tests: no-answer handling for TCP and RTU, missing SAVE values, temperature inputs without a sensor, stop rule, connection close with an active and a waiting request in the queue, and invalid values from SAVE Connect 2.0.
+- Not tested on hardware: SAVE Connect gateway profile, SAVE Connect 2.0 and Modbus RTU with a real communication loss.
+
 ## [2.1.0-beta.4] – unreleased
 
 ### Added

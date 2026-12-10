@@ -96,7 +96,7 @@
         "name": "Heat exchanger output"
       },
       "heat_recovery_efficiency": {
-        "name": "Heat recovery efficiency"
+        "name": "Heat recovery efficiency (calculated)"
       },
       "calculated_exhaust_temperature": {
         "name": "Calculated exhaust air temperature"

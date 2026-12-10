@@ -96,7 +96,7 @@
         "name": "Varmegjenvinner – utgang"
       },
       "heat_recovery_efficiency": {
-        "name": "Varmegjenvinning – virkningsgrad"
+        "name": "Varmegjenvinning – virkningsgrad (beregnet)"
       },
       "calculated_exhaust_temperature": {
         "name": "Beregnet avkasttemperatur"

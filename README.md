@@ -85,6 +85,7 @@ These changes are available in **v2.1.0-beta.1**. The stable version is still 2.
 - **CD4:** digital inputs (for example a fireplace function) can be controlled from Home Assistant (from beta.3).
 - **CD4:** detailed alarms, with one sensor per alarm and a sensor showing the active alarms (from beta.4).
 - **SAVE:** new heat recovery efficiency sensor, and corrected heat exchanger and calculated exhaust temperature sensors (from beta.4).
+- Stability fixes: entities become unavailable when the unit does not answer, missing values are shown as unknown instead of invented numbers, and the polling interval is at least 10 seconds (from beta.5).
 - Requires Home Assistant **2026.10** or newer.
 
 See [CHANGELOG.md](CHANGELOG.md) for details.

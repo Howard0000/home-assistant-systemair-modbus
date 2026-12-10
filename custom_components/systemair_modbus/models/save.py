@@ -397,9 +397,11 @@ class SaveModel:
             days = seconds // 86400
             months = days // 30
 
-        out["filter_time_remaining_s"] = seconds
-        out["filter_time_remaining_days"] = int(days)
-        out["filter_time_remaining_months"] = int(months)
+        # Missing register -> unknown (None), not an invented 0 s / 0 days.
+        seconds_known = data.get("time_to_filter_replacement") is not None
+        out["filter_time_remaining_s"] = seconds if seconds_known else None
+        out["filter_time_remaining_days"] = int(days) if seconds_known else None
+        out["filter_time_remaining_months"] = int(months) if seconds_known else None
 
         if alarm in ALARM_ACTIVE_STATES:
             out["next_filter_change_status"] = "replace_filter"
@@ -486,8 +488,11 @@ class SaveModel:
         p_s = _to_int(data.get("supply_air_fan_pwr_fact"), 0)
 
         factor = self.flow_factor
-        out["exhaust_air_flow_rate"] = round(p_e * factor) if factor is not None else None
-        out["supply_air_flow_rate"] = round(p_s * factor) if factor is not None else None
+        # Missing fan power register -> unknown (None), not an invented 0 m³/h.
+        e_known = data.get("extractor_fan_pwr_fact") is not None
+        s_known = data.get("supply_air_fan_pwr_fact") is not None
+        out["exhaust_air_flow_rate"] = round(p_e * factor) if factor is not None and e_known else None
+        out["supply_air_flow_rate"] = round(p_s * factor) if factor is not None and s_known else None
 
         # ------------------------------------------------------------
         # Heat recovery efficiency (temperature based)
@@ -495,10 +500,12 @@ class SaveModel:
         # The heat_recovery register (14102) is the heat exchanger AO state,
         # i.e. the rotor drive signal, not the recovery rate. The real
         # efficiency is the temperature rise across the exchanger divided by
-        # the extract/outdoor temperature difference. The re-heater adds to
-        # the supply temperature, so with the heater active this is an
-        # upper-bound estimate; in normal operation the heater is off and it
-        # is exact.
+        # the extract/outdoor temperature difference. The supply air sensor
+        # sits after the re-heater (Systemair installation manual: the heater
+        # is controlled by the supply air temperature), so while the heater
+        # is running this is an upper-bound estimate. The heater runs in
+        # normal winter operation. A result outside 0-100 % is not meaningful and
+        # is reported as unknown instead of being clipped (#113).
         def _to_float(value: Any) -> float | None:
             try:
                 return float(value)
@@ -513,8 +520,9 @@ class SaveModel:
             out["heat_recovery_efficiency"] = None
         else:
             efficiency = (sat - oat) / (eat - oat) * 100.0
-            out["heat_recovery_efficiency"] = round(
-                max(0.0, min(100.0, efficiency)), 1
+            # Outside 0-100 % the calculation is not meaningful: unknown.
+            out["heat_recovery_efficiency"] = (
+                round(efficiency, 1) if 0.0 <= efficiency <= 100.0 else None
             )
 
         return out

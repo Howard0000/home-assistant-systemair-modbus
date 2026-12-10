@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
@@ -534,6 +535,27 @@ class SystemairSaveSystemTypeSensor(SystemairBaseEntity, SensorEntity):
         return (self.coordinator.data or {}).get("system_type")
 
 
+def _reheater_attributes(data: dict | None) -> dict[str, Any]:
+    """Re-heater state for the calculated sensors (#113).
+
+    The supply air sensor measures after the re-heater, so the calculated
+    values are affected while it runs. Exposed so users can see it.
+    REG_FUNCTION_ACTIVE_HEATING (PDF 3103) and REG_PWM_TRIAC_OUTPUT (PDF 2149).
+    """
+    data = data or {}
+    active_raw = data.get("heating_active")
+    output_raw = data.get("triac_after_manual_override")
+    try:
+        active = bool(int(float(active_raw))) if active_raw is not None else None
+    except (TypeError, ValueError):
+        active = None
+    try:
+        output = float(output_raw) if output_raw is not None else None
+    except (TypeError, ValueError):
+        output = None
+    return {"reheater_active": active, "reheater_output_percent": output}
+
+
 class SystemairCalculatedExhaustTemperature(SystemairBaseEntity, SensorEntity):
     """Calculated exhaust/avkast air temperature (estimated).
 
@@ -576,6 +598,10 @@ class SystemairCalculatedExhaustTemperature(SystemairBaseEntity, SensorEntity):
         except (TypeError, ValueError):
             return None
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return _reheater_attributes(self.coordinator.data)
+
 
 class SystemairHeatRecoveryEfficiency(SystemairBaseEntity, SensorEntity):
     """Temperature-based heat recovery efficiency (estimated).
@@ -598,6 +624,10 @@ class SystemairHeatRecoveryEfficiency(SystemairBaseEntity, SensorEntity):
     @property
     def native_value(self):
         return (self.coordinator.data or {}).get("heat_recovery_efficiency")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return _reheater_attributes(self.coordinator.data)
 
 
 class SerialDiagnosticSensor(SystemairBaseEntity, SensorEntity):

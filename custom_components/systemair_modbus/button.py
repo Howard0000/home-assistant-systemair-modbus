@@ -106,29 +106,20 @@ class StopButton(_BaseActionButton):
         self._attr_unique_id = f"{entry.entry_id}_btn_fan_stop"
 
     async def async_press(self) -> None:
-        # Some units only allow STOP if a specific register says it's allowed.
-        allowed = self._stop_allowed()
+        # Same rule and message as fan, select and climate: when the unit does
+        # not allow manual stop, refuse and write nothing (no silent fallback).
+        if not self._stop_allowed():
+            raise HomeAssistantError("Manual fan stop is not allowed by this unit")
 
         manual_value = self._model.COMMAND_MODE_OPTIONS.get("Manual")
         if manual_value is None:
             raise HomeAssistantError("Model does not support Manual mode command")
 
         await self._client.write_register(self._model.ADDR_MODE_COMMAND, manual_value)
-
-        if allowed:
-            await self._client.write_register(
-                self._model.ADDR_MANUAL_SPEED_COMMAND,
-                self._model.MANUAL_SPEED_OPTIONS["Stop"],
-            )
-        else:
-            # Soft-stop fallback: Low speed
-            _LOGGER.warning(
-                "STOP not allowed (fan_manual_stop_allowed_register != 1). Falling back to Low speed."
-            )
-            await self._client.write_register(
-                self._model.ADDR_MANUAL_SPEED_COMMAND,
-                self._model.MANUAL_SPEED_OPTIONS["Low"],
-            )
+        await self._client.write_register(
+            self._model.ADDR_MANUAL_SPEED_COMMAND,
+            self._model.MANUAL_SPEED_OPTIONS["Stop"],
+        )
 
         await self.coordinator.async_request_refresh()
 

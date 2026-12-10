@@ -98,12 +98,14 @@ class SerialModbusCoordinator(DataUpdateCoordinator):
             update_save_airflow(self.model, self._values.get("system_type"), self._airflow_override)
         failures = set()
         requests = 0
+        ok_this_sweep = 0
         for block in self._blocks:
             try:
                 requests += 1
                 values = await self.client.read_block(block)
                 for key, value in values.items():
                     self._values[key] = value
+                ok_this_sweep += len(values)
             except Exception as exc:
                 if _is_serial_port_unavailable(exc):
                     # A disconnected serial port cannot be repaired by 98 single reads.
@@ -116,6 +118,7 @@ class SerialModbusCoordinator(DataUpdateCoordinator):
                     try:
                         requests += 1
                         self._values[reg.key] = await self.client.read_register(reg)
+                        ok_this_sweep += 1
                     except Exception as individual_exc:
                         if _is_serial_port_unavailable(individual_exc):
                             self._report_serial_unavailable(individual_exc)
@@ -126,6 +129,11 @@ class SerialModbusCoordinator(DataUpdateCoordinator):
                                         reg.key, reg.address, individual_exc)
         self._failed = failures
         self._cycles += 1
+        if ok_this_sweep == 0:
+            # Not a single register answered (unit or RS485 link down): fail the
+            # poll so entities become unavailable instead of showing derived
+            # values computed from missing data.
+            raise UpdateFailed("Modbus RTU: no register answered in this sweep")
         result = dict(self._values)
         result.update(compute_derived(self.model, result, dependencies=DEPENDENCIES))
         result.update({

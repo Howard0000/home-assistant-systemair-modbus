@@ -18,7 +18,8 @@ def manual_stop_allowed(data: dict | None) -> bool:
     """
     raw = (data or {}).get(STOP_ALLOWED_KEY)
     try:
-        return int(float(raw)) == 1
+        # Exactly 1: a value like 1.5 must not count as "allowed".
+        return float(raw) == 1.0
     except (TypeError, ValueError):
         return False
 
