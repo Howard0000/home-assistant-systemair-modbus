@@ -20,7 +20,7 @@ Denne guiden gjelder **TCP/IP-forbindelsen til Home Assistant**, selv om forbind
 
 ## 2. Utstyr og forutsetninger
 
-- Systemair SAVE- eller CD4-aggregat med tilgjengelig Modbus-kommunikasjon.
+- Systemair SAVE- eller eldre CD3/CD4-aggregat med tilgjengelig Modbus-kommunikasjon.
 - Et Modbus TCP-endepunkt, for eksempel Elfin EW11 eller en kompatibel gateway.
 - Home Assistant med **Systemair Modbus** installert via HACS.
 - Nettverkstilgang mellom Home Assistant og gatewayen.
@@ -93,7 +93,7 @@ Neste skjermbilde viser innstillingene for Modbus TCP/IP:
 
 | Felt i skjermbildet | Hva du skal velge eller fylle inn |
 |---|---|
-| **Modell** | **Systemair SAVE** eller **Systemair CD4 (legacy)**, avhengig av kontrolleren i aggregatet. |
+| **Modell** | **Systemair SAVE** eller **Systemair CD3/CD4 (legacy)**, avhengig av kontrolleren i aggregatet. |
 | **Kommunikasjonsprofil** | **Standard kommunikasjon** for vanlige TCP-gatewayer som EW11. **Forsiktig kommunikasjon (begrenset belastning)** ved behov for en mer skånsom profil, eksempelvis SAVE Connect. |
 | **IP-adresse / vertsnavn** | IP-adressen eller vertsnavnet til Modbus TCP-gatewayen på nettverket ditt. |
 | **Port** | TCP-porten gatewayen er konfigurert til å bruke, vanligvis `502`. |

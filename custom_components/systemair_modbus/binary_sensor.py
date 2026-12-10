@@ -11,7 +11,12 @@ from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN
 from .entity import SystemairBaseEntity
-from .models.cd4 import CD4_ALARM_BITS
+from .models.cd4 import (
+    CD3_ENTITY_ALARM_BITS,
+    CD4_ALARM_BITS,
+    LEGACY_GENERATION_CD3,
+    legacy_controller_generation,
+)
 from .models.save import ALARM_ACTIVE_STATES
 
 # Icons for the CD4 detailed alarm binary sensors, keyed by alarm key.
@@ -99,16 +104,24 @@ async def async_setup_entry(
             ),
         ]
 
-        # Detailed alarm causes decoded from REG_ALARMS_ALL_DETAILED.
-        # Only the filter alarm is enabled by default; the rest are opt-in
-        # diagnostic entities for users who want per-alarm history.
-        for bit, alarm_key in CD4_ALARM_BITS:
+        # Detailed alarm causes decoded from logical per-alarm state. The
+        # legacy detailed bit positions are retained solely in the unique IDs
+        # so existing CD4 entities do not change identity. CD3 has no
+        # low-supply/defrost/RH alarm sources, so those entities are not
+        # created for that generation. Only the filter alarm is enabled by
+        # default; the rest are opt-in diagnostic entities.
+        alarm_bits = (
+            CD3_ENTITY_ALARM_BITS
+            if legacy_controller_generation(coordinator.data) == LEGACY_GENERATION_CD3
+            else CD4_ALARM_BITS
+        )
+        for bit, alarm_key in alarm_bits:
             is_filter = alarm_key == "filter"
             entities.append(
-                BitFromRegister(
+                LegacyAlarmBinarySensor(
                     entry,
                     coordinator,
-                    source_key="alarms_detailed",
+                    alarm_key=alarm_key,
                     bit=bit,
                     translation_key=f"cd4_alarm_{alarm_key}",
                     icon=CD4_ALARM_ICONS.get(alarm_key, "mdi:alert-circle"),
@@ -220,6 +233,43 @@ class BoolFromRegister(SystemairBaseEntity, BinarySensorEntity):
             return int(float(raw)) in self._on_values
         except (TypeError, ValueError):
             return None
+
+
+class LegacyAlarmBinarySensor(SystemairBaseEntity, BinarySensorEntity):
+    """Binary sensor decoded from generation-neutral logical alarm state."""
+
+    def __init__(
+        self,
+        entry: ConfigEntry,
+        coordinator,
+        alarm_key: str,
+        bit: int,
+        translation_key: str,
+        icon: str,
+        device_class: BinarySensorDeviceClass | None = None,
+        entity_category: EntityCategory | None = None,
+        enabled_default: bool = True,
+    ) -> None:
+        super().__init__(entry, coordinator)
+        self._alarm_key = alarm_key
+        # Keep the original detailed-register unique-ID format. The bit is
+        # compatibility metadata, not necessarily a physical CD3 bit position.
+        self._attr_unique_id = f"{entry.entry_id}_alarms_detailed_bit_{bit}"
+        self._attr_translation_key = translation_key
+        self._attr_icon = icon
+        if device_class is not None:
+            self._attr_device_class = device_class
+        if entity_category is not None:
+            self._attr_entity_category = entity_category
+        self._attr_entity_registry_enabled_default = enabled_default
+
+    @property
+    def is_on(self) -> bool | None:
+        states = self.coordinator.data.get("alarm_states")
+        if not isinstance(states, dict):
+            return None
+        state = states.get(self._alarm_key)
+        return state if isinstance(state, bool) else None
 
 
 class BitFromRegister(SystemairBaseEntity, BinarySensorEntity):

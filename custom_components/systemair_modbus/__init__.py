@@ -36,12 +36,12 @@ PLATFORMS_LEGACY_CD4 = ["sensor", "select", "binary_sensor", "fan", "climate", "
 
 
 def _update_detected_device_name(hass: HomeAssistant, entry: ConfigEntry, coordinator) -> None:
-    """Update auto-managed device names when model data becomes available."""
+    """Update auto-managed device name/version when model data becomes available."""
     from homeassistant.helpers import device_registry as dr
+    from .models.cd4 import legacy_controller_generation
 
-    model_text = (coordinator.data or {}).get("system_type")
-    if not model_text:
-        return
+    data = coordinator.data or {}
+    model_text = data.get("system_type")
     registry = dr.async_get(hass)
     # Supported entry-scoped registry lookup. Do not access registry.devices
     # or the deprecated DeviceEntry.config_entries property.
@@ -50,14 +50,37 @@ def _update_detected_device_name(hass: HomeAssistant, entry: ConfigEntry, coordi
          if (DOMAIN, entry.entry_id) in candidate.identifiers),
         None,
     )
-    if device is None or device.name_by_user:
+    if device is None:
         return
-    old_names = {"Systemair SAVE", "Systemair SAVE AUX-2", "Systemair SAVE AUX-2 (read-only test)", "Systemair CD4 AUX-2", "Systemair CD4 (legacy)"}
-    if device.name not in old_names and not (device.name or "").startswith("Systemair "):
-        return
-    desired = coordinator.model.device_model_name(model_text)
-    if desired != device.name:
-        registry.async_update_device(device.id, name=desired)
+
+    updates = {}
+    if model_text not in (None, "") and not device.name_by_user:
+        old_names = {
+            "Systemair SAVE",
+            "Systemair SAVE AUX-2",
+            "Systemair SAVE AUX-2 (read-only test)",
+            "Systemair CD4 AUX-2",
+            "Systemair CD4 (legacy)",
+            "Systemair CD3/CD4 (legacy)",
+        }
+        if device.name in old_names or (device.name or "").startswith("Systemair "):
+            if getattr(coordinator.model, "model_id", None) == "legacy_cd4":
+                desired = coordinator.model.device_model_name(
+                    model_text,
+                    controller_generation=legacy_controller_generation(data),
+                )
+            else:
+                desired = coordinator.model.device_model_name(model_text)
+            if desired != device.name:
+                updates["name"] = desired
+
+    if getattr(coordinator.model, "model_id", None) == "legacy_cd4":
+        sw_version = data.get("controller_version")
+        if sw_version and getattr(device, "sw_version", None) != sw_version:
+            updates["sw_version"] = sw_version
+
+    if updates:
+        registry.async_update_device(device.id, **updates)
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:

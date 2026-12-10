@@ -12,7 +12,13 @@ from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN
 from .entity import SystemairBaseEntity
-from .models.cd4 import CD4_ALARM_BITS
+from .models.cd4 import (
+    CD3_ENTITY_ALARM_BITS,
+    CD4_ALARM_BITS,
+    CD4_ONLY_REGISTER_KEYS,
+    LEGACY_GENERATION_CD3,
+    legacy_controller_generation,
+)
 
 
 # Prefixes we want to strip from internal keys to make nicer names/object_ids.
@@ -220,14 +226,20 @@ CD4_BINARY_SENSOR_SOURCE_KEYS: set[str] = {
 # exposed as duplicate numeric sensors.
 CD4_INTERNAL_SENSOR_KEYS: set[str] = {
     "pcu_pb_relays",
-    # Bit-per-alarm cause bitfield; consumed by the CD4 alarm binary sensors
-    # and the combined active_alarms text sensor instead of a numeric sensor.
+    # Alarm source registers; decoded into logical alarm states consumed by
+    # the legacy alarm binary sensors and active_alarms enum sensor.
+    "alarms_all",
     "alarms_detailed",
-    # Bit-per-input digital input state; consumed by the CD4 digital input
-    # switches instead of numeric sensors.
-    "di_physical_inputs",
+    # Digital-input source registers; decoded into generation-neutral state
+    # consumed by the legacy digital input switches instead of numeric sensors.
+    "di_all",
     "di_functions_active",
     "di_modbus_activation",
+    # Internal version words represented by the formatted controller_version
+    # diagnostic sensor instead of three numeric sensors.
+    "controller_version_high",
+    "controller_version_mid",
+    "controller_version_low",
 }
 
 
@@ -332,6 +344,10 @@ async def async_setup_entry(
     is_cd4 = getattr(model, "model_id", None) == "legacy_cd4"
 
     entities: list[SensorEntity] = []
+    is_legacy_cd3 = (
+        is_cd4
+        and legacy_controller_generation(coordinator.data) == LEGACY_GENERATION_CD3
+    )
 
     if data.get("transport") == "aux2":
         # Retain the three existing unique IDs so upgrades preserve HA history.
@@ -357,6 +373,10 @@ async def async_setup_entry(
 
     # Raw register-backed sensors (from model.REGISTERS).
     for reg in model.REGISTERS:
+        # Do not expose CD4-only diagnostic registers when CD3 was already
+        # detected during the initial coordinator refresh.
+        if is_legacy_cd3 and _base_key(reg.key) in CD4_ONLY_REGISTER_KEYS:
+            continue
         # CD4: do not create duplicate numeric sensors for values represented
         # as binary_sensor entities in phase 1B.
         if is_cd4 and _base_key(reg.key) in CD4_BINARY_SENSOR_SOURCE_KEYS:
@@ -373,7 +393,8 @@ async def async_setup_entry(
         # Do not expose SAVE-style "mode_status_text" as a separate Mode sensor.
         # REG_FAN_SPEED_LEVEL only represents Stop/Low/Normal/High, while
         # fan_speed_level_cd already exposes the actual active fan level.
-        entities.append(SystemairCd4ActiveAlarmsSensor(coordinator, entry))
+        entities.append(SystemairLegacyControllerVersionSensor(coordinator, entry))
+        entities.append(SystemairLegacyActiveAlarmsSensor(coordinator, entry))
         async_add_entities(entities)
         return
 
@@ -490,8 +511,26 @@ class SystemairDerivedSensor(SystemairBaseEntity, SensorEntity):
         return self.coordinator.data.get(self._key)
 
 
-class SystemairCd4ActiveAlarmsSensor(SystemairBaseEntity, SensorEntity):
-    """CD4 combined alarm sensor.
+class SystemairLegacyControllerVersionSensor(SystemairBaseEntity, SensorEntity):
+    """Formatted EC program version for legacy CD3/CD4 controllers."""
+
+    _attr_translation_key = "controller_version"
+    _attr_icon = "mdi:chip"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(self, coordinator, entry: ConfigEntry) -> None:
+        super().__init__(entry, coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_controller_version"
+        self._attr_suggested_object_id = "controller_version"
+
+    @property
+    def native_value(self):
+        return self.coordinator.data.get("controller_version")
+
+
+class SystemairLegacyActiveAlarmsSensor(SystemairBaseEntity, SensorEntity):
+    """Legacy CD3/CD4 combined alarm sensor.
 
     State is a translatable enum key: "none", a single alarm key, or
     "multiple". The comma-separated detail text is exposed as an attribute.
@@ -500,10 +539,15 @@ class SystemairCd4ActiveAlarmsSensor(SystemairBaseEntity, SensorEntity):
     _attr_translation_key = "active_alarms"
     _attr_icon = "mdi:alert-circle-outline"
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["none", "multiple"] + [key for _bit, key in CD4_ALARM_BITS]
 
     def __init__(self, coordinator, entry: ConfigEntry) -> None:
         super().__init__(entry, coordinator)
+        alarm_bits = (
+            CD3_ENTITY_ALARM_BITS
+            if legacy_controller_generation(coordinator.data) == LEGACY_GENERATION_CD3
+            else CD4_ALARM_BITS
+        )
+        self._attr_options = ["none", "multiple"] + [key for _bit, key in alarm_bits]
         self._attr_unique_id = f"{entry.entry_id}_derived_active_alarms"
         self._attr_suggested_object_id = "save_active_alarms"
 

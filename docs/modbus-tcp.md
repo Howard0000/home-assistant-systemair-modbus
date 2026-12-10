@@ -20,7 +20,7 @@ This is the **TCP/IP connection method from Home Assistant**, even though the ga
 
 ## 2. Requirements
 
-- A Systemair SAVE or CD4 unit with Modbus communication available.
+- A Systemair SAVE or legacy CD3/CD4 unit with Modbus communication available.
 - A Modbus TCP endpoint, such as an Elfin EW11 or compatible gateway.
 - Home Assistant with **Systemair Modbus** installed via HACS.
 - Network connectivity between Home Assistant and the gateway.
@@ -93,7 +93,7 @@ The next screen contains the Modbus TCP/IP configuration fields:
 
 | Field | Description |
 |---|---|
-| **Model** | Select **Systemair SAVE** or **Systemair CD4 (legacy)** according to the controller in your unit. |
+| **Model** | Select **Systemair SAVE** or **Systemair CD3/CD4 (legacy)** according to the controller in your unit. |
 | **Communication profile** | Use **Standard communication** for typical TCP gateways such as EW11. Choose **Cautious communication (limited load)** when a gentler profile is needed, for example with SAVE Connect. |
 | **IP address / hostname** | The IP address or hostname of your Modbus TCP gateway. |
 | **Port** | The TCP port configured on the gateway, commonly `502`. |
@@ -140,7 +140,7 @@ If the counters remain at zero after the integration attempts to communicate, ch
 
 - Check RS485 A/B and the unit's Modbus slave ID.
 - Verify baud rate, parity and stop bits.
-- Confirm the selected controller type is SAVE or CD4 as appropriate.
+- Confirm the selected controller type is SAVE or CD3/CD4 as appropriate.
 - Look for increasing gateway packet counters during polling.
 
 ### Intermittent read errors or instability

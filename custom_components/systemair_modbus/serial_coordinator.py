@@ -145,4 +145,20 @@ class SerialModbusCoordinator(DataUpdateCoordinator):
             "serial_sweep_seconds": round(time.monotonic() - started, 2),
             "serial_requests_per_sweep": requests,
         })
+        self._update_register_plan()
         return result
+
+    def _update_register_plan(self) -> None:
+        """Skip generation-inapplicable legacy registers after EC detection."""
+        registers_for_data = getattr(self.model, "registers_for_data", None)
+        if registers_for_data is None:
+            return
+        planned = tuple(registers_for_data(self._values))
+        if planned == self._registers:
+            return
+        self._registers = planned
+        self._blocks = _build_blocks(self._registers)
+        planned_keys = {reg.key for reg in planned}
+        all_keys = {reg.key for reg in self.model.REGISTERS}
+        for key in all_keys - planned_keys:
+            self._values.pop(key, None)

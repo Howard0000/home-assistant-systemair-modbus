@@ -8,6 +8,7 @@ from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN
 from .entity import SystemairBaseEntity
+from .models.cd4 import LEGACY_GENERATION_CD3, legacy_controller_generation
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
@@ -127,12 +128,17 @@ class Cd4DigitalInputSwitch(SystemairBaseEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        return self._bit_set("di_functions_active")
+        return self._bit_set("di_effective_state")
 
     @property
     def extra_state_attributes(self) -> dict[str, bool | None]:
+        reported_input = self._bit_set("di_reported_state")
+        if legacy_controller_generation(self.coordinator.data) == LEGACY_GENERATION_CD3:
+            # CD3 has only REG_DI_ALL. It does not expose separate physical,
+            # effective and Modbus-written state like PCU-EC4/CD4 does.
+            return {"reported_input": reported_input}
         return {
-            "physical_input": self._bit_set("di_physical_inputs"),
+            "physical_input": reported_input,
             "modbus_activation": self._bit_set("di_modbus_activation"),
         }
 

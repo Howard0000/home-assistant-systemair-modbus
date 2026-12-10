@@ -21,7 +21,7 @@ Med RTU velger integrasjonen en **seriell enhet** i Home Assistant, i stedet for
 
 ## 2. Forutsetninger
 
-- Et Systemair SAVE- eller CD4-aggregat med tilgjengelig Modbus-grensesnitt.
+- Et Systemair SAVE- eller eldre CD3/CD4-aggregat med tilgjengelig Modbus-grensesnitt.
 - **Home Assistant Connect AUX-2 med en USB–RS485-adapter tilkoblet AUX-2 sin USB-port**, eller en annen kompatibel ESPHome-basert RS485-enhet.
 - ESPHome-enheten må være lagt til i Home Assistant og eksponere den aktuelle serieporten via seriell proxy.
 - **Systemair Modbus** er installert via HACS.
@@ -73,7 +73,7 @@ Trykk **Send inn** for å åpne RTU-konfigurasjonen.
 
 | Felt | Hva du velger |
 |---|---|
-| **Modell** | **Systemair SAVE** eller **Systemair CD4 (legacy)**, etter hvilken kontroller aggregatet har. |
+| **Modell** | **Systemair SAVE** eller **Systemair CD3/CD4 (legacy)**, etter hvilken kontroller aggregatet har. |
 | **Seriell enhet** | AUX-2 sin **USB-serieproxy** for den tilkoblede USB–RS485-adapteren, eller tilsvarende proxy på en annen ESPHome-enhet. |
 | **Overføringshastighet (baud)** | Må samsvare med aggregatets Modbus-konfigurasjon. Skjermbildet viser `115200`, men dette er **ikke** en universell anbefaling. |
 | **Paritet** | **None**, **Even** eller **Odd**, etter aggregatets innstillinger. Skjermbildet viser **Even** som valgt eksempel. |
