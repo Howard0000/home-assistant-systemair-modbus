@@ -127,11 +127,11 @@ def _int_or_none(value: Any) -> int | None:
 def detected_legacy_controller_generation(data: dict[str, Any] | None) -> str | None:
     """Return the EC register generation, or None when version data is absent."""
     high = _int_or_none((data or {}).get("controller_version_high"))
-    if high == 4:
+    if high is None:
+        return None
+    if high <= 4:
         return LEGACY_GENERATION_CD3
-    if high is not None and high >= 5:
-        return LEGACY_GENERATION_CD4
-    return None
+    return LEGACY_GENERATION_CD4
 
 
 def legacy_controller_generation(data: dict[str, Any] | None) -> str:
