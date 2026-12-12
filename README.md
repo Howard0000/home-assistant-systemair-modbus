@@ -86,6 +86,8 @@ These changes are available in **v2.1.0-beta.1**. The stable version is still 2.
 - **CD4:** detailed alarms, with one sensor per alarm and a sensor showing the active alarms (from beta.4).
 - **SAVE:** new heat recovery efficiency sensor, and corrected heat exchanger and calculated exhaust temperature sensors (from beta.4).
 - Stability fixes: entities become unavailable when the unit does not answer, missing values are shown as unknown instead of invented numbers, and the polling interval is at least 10 seconds (from beta.5).
+- **CD3:** older units with EC controller version below 5 (for example 4.02.00) are detected automatically and use the registers they have (from beta.6).
+- **Modbus RTU:** a unit that does not answer is detected in about 20 seconds instead of several minutes (from beta.6).
 - Requires Home Assistant **2026.10** or newer.
 
 See [CHANGELOG.md](CHANGELOG.md) for details.
@@ -330,7 +332,7 @@ The TCP/IP and RTU guides cover physical wiring, Home Assistant configuration an
 
 > **Requires v2.1.0-beta.1 or newer.**
 >
-> **Experimental.** Reading is verified on one SAVE VTR 250 with IAM SW 1.4.0. Writing has not yet been verified on hardware. Feedback is welcome in the issues.
+> **Experimental.** Reading and writing are verified on a SAVE VSR 500 with IAM SW 1.4.0 (MB SW 1.23.0), and reading on a SAVE VTR 250 with IAM SW 1.4.0. Not every writable entity has been checked on hardware yet. Feedback is welcome in the issues.
 
 Some **SAVE Connect 2.0** units do not expose Modbus TCP. Instead, the unit runs a small web server on **port 80** (the "SystemAir IAM" web interface) that exposes the same registers through a compact HTTP API. This connection type uses that API; no gateway, adapter or wiring is required.
 

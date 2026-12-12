@@ -33,6 +33,21 @@ DEPENDENCIES = {
 }
 
 
+# Consecutive blocks without any answer (timeout / lost link) before the sweep
+# is aborted. With a 10 s response timeout a dead RS485 bus is detected after
+# about 20 s instead of trying every register on its own (several minutes).
+NO_RESPONSE_ABORT_AFTER = 2
+
+
+def _is_no_response(exc: Exception) -> bool:
+    """The unit or bus did not answer, as opposed to a Modbus exception reply."""
+    if isinstance(exc, TimeoutError):
+        return True
+    name = type(exc).__name__.lower()
+    message = str(exc).lower()
+    return "timeout" in name or "timeout" in message or "connection lost" in message
+
+
 def _is_serial_port_unavailable(exc: Exception) -> bool:
     """Only classify transport-open failures, not Modbus register exceptions."""
     message = str(exc).lower()
@@ -99,6 +114,19 @@ class SerialModbusCoordinator(DataUpdateCoordinator):
         failures = set()
         requests = 0
         ok_this_sweep = 0
+        no_response_in_a_row = 0
+
+        def _no_response(reg_or_block_keys, exc):
+            """Forget values that did not answer; abort when the bus looks dead."""
+            nonlocal no_response_in_a_row
+            no_response_in_a_row += 1
+            for key in reg_or_block_keys:
+                self._values.pop(key, None)
+                failures.add(key)
+            if no_response_in_a_row >= NO_RESPONSE_ABORT_AFTER:
+                _LOGGER.warning("Modbus RTU: no response from the unit (%s); aborting sweep", exc)
+                raise UpdateFailed("Modbus RTU: no response from the unit") from exc
+
         for block in self._blocks:
             try:
                 requests += 1
@@ -106,12 +134,21 @@ class SerialModbusCoordinator(DataUpdateCoordinator):
                 for key, value in values.items():
                     self._values[key] = value
                 ok_this_sweep += len(values)
+                no_response_in_a_row = 0
             except Exception as exc:
                 if _is_serial_port_unavailable(exc):
                     # A disconnected serial port cannot be repaired by 98 single reads.
                     self._report_serial_unavailable(exc)
                     raise UpdateFailed("Modbus RTU serial port unavailable") from exc
-                # A failed block must not hide healthy registers in that block.
+                if _is_no_response(exc):
+                    # No answer at all: single reads would each wait for the
+                    # same timeout. Skip the block (as Modbus TCP does).
+                    _LOGGER.warning("Modbus RTU block read at %s (%s) got no response: %s",
+                                    block[0].address, block[0].input_type, exc)
+                    _no_response([reg.key for reg in block], exc)
+                    continue
+                # The unit answered with an error: a failed block must not
+                # hide healthy registers in that block.
                 _LOGGER.warning("Modbus RTU block read failed at %s (%s): %s; trying singles",
                                 block[0].address, block[0].input_type, exc)
                 for reg in block:
@@ -119,14 +156,18 @@ class SerialModbusCoordinator(DataUpdateCoordinator):
                         requests += 1
                         self._values[reg.key] = await self.client.read_register(reg)
                         ok_this_sweep += 1
+                        no_response_in_a_row = 0
                     except Exception as individual_exc:
                         if _is_serial_port_unavailable(individual_exc):
                             self._report_serial_unavailable(individual_exc)
                             raise UpdateFailed("Modbus RTU serial port unavailable") from individual_exc
-                        self._values.pop(reg.key, None)
-                        failures.add(reg.key)
                         _LOGGER.warning("Modbus RTU register %s addr=%s failed: %s",
                                         reg.key, reg.address, individual_exc)
+                        if _is_no_response(individual_exc):
+                            _no_response([reg.key], individual_exc)
+                        else:
+                            self._values.pop(reg.key, None)
+                            failures.add(reg.key)
         self._failed = failures
         self._cycles += 1
         if ok_this_sweep == 0:

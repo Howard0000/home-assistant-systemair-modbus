@@ -85,6 +85,8 @@ Disse endringene finnes i **v2.1.0-beta.1**. Den stabile versjonen er fortsatt 2
 - **CD4:** detaljerte alarmer, med egen sensor for hver alarm og en sensor som viser aktive alarmer (fra beta.4).
 - **SAVE:** ny sensor for varmegjenvinningsgrad, og rettet sensor for varmeveksler og beregnet avkasttemperatur (fra beta.4).
 - Stabilitetsrettinger: entitetene blir utilgjengelige når aggregatet ikke svarer, manglende verdier vises som ukjent i stedet for oppdiktede tall, og oppdateringsintervallet er minst 10 sekunder (fra beta.5).
+- **CD3:** eldre aggregater med EC-versjon under 5 (for eksempel 4.02.00) blir gjenkjent automatisk og bruker registrene de har (fra beta.6).
+- **Modbus RTU:** et aggregat som ikke svarer, blir oppdaget etter omtrent 20 sekunder i stedet for flere minutter (fra beta.6).
 - Krever Home Assistant **2026.10** eller nyere.
 
 Se [CHANGELOG.md](CHANGELOG.md) for detaljer.
@@ -325,7 +327,7 @@ Veiledningene for TCP/IP og RTU dekker fysisk tilkobling, konfigurering i Home A
 
 > **Krever v2.1.0-beta.1 eller nyere.**
 >
-> **Eksperimentell.** Lesing er verifisert på én SAVE VTR 250 med IAM SW 1.4.0. Skriving er ennå ikke verifisert på maskinvare. Tilbakemeldinger tas gjerne imot i issues.
+> **Eksperimentell.** Lesing og skriving er verifisert på en SAVE VSR 500 med IAM SW 1.4.0 (MB SW 1.23.0), og lesing på en SAVE VTR 250 med IAM SW 1.4.0. Ikke alle skrivbare entiteter er sjekket på maskinvare ennå. Tilbakemeldinger tas gjerne imot i issues.
 
 Noen **SAVE Connect 2.0**-enheter har ikke Modbus TCP. Enheten har i stedet en liten webserver på **port 80** med et HTTP-API som gir tilgang til de samme registrene. Denne tilkoblingstypen bruker det API-et, så det trengs verken gateway, adapter eller kabling.
 

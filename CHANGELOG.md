@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0-beta.6] – unreleased
+
+### Added
+
+- **CD3:** Support for older units with an EC controller version below 5 (CD3 panel, for example EC 4.02.00). The integration reads the controller version from the unit and selects the right register set by itself; no new setup is needed. On CD3, registers that only exist on 5.x controllers are not read: the active alarms come from the alarm register and the temperature sensor status, and the digital inputs from the DI register. The device shows *(CD3)* or *(CD4)* in the model name, the controller version as firmware, and a new *EC version* sensor. If the version cannot be read, the CD4 behaviour is kept. Contributed by @ChristopherSkarsethstuen (#116).
+
+### Fixed
+
+- **Modbus RTU:** When the unit does not answer at all, a poll now stops after two blocks in a row without a reply, and the entities become unavailable after about 20 seconds. Before, every register was retried one by one, and a poll could take about 9 minutes. A unit that rejects a single register still gets the one-by-one fallback. A write that gets no reply now gives the error *Modbus RTU: no response from the unit* instead of a long traceback. Reported and tested by @anbugge (#118).
+
+### Changed
+
+- **SAVE Connect 2.0:** The documentation now says that reading and writing are verified on a SAVE VSR 500 with IAM SW 1.4.0 (MB SW 1.23.0), and reading on a SAVE VTR 250. Reported by @markopill (#119). The connection type is still experimental.
+
+### Tested
+
+- CD4 simulator over Modbus TCP in CD3 mode (version 4.02.00) and CD4 mode (5.09.00): model name, firmware, DI3 on/off and the filter alarm in *Active alarms*, *Filter alarm* and the alarm relay. CD4 mode unchanged.
+- VTR200/B with EC 4.02.00 over Modbus RTU by @anbugge: detected as CD3; temperature and fan speed set from Home Assistant are shown on the panel. With the unit not answering: the poll stopped after about 20 seconds and recovered when the unit answered again; a write gave one short error line.
+- SAVE VSR 500 over SAVE Connect 2.0 by @markopill: reading, and manual fan speed Low → Normal → Low checked on the unit.
+- Local tests: CD3 and CD4 decoding, RTU with no reply, a single unsupported register and no serial port.
+- Not tested on hardware yet: CD3 over Modbus TCP, and the CD3 digital inputs and alarms on a real unit.
+
 ## [2.1.0-beta.5] – unreleased
 
 This beta contains bug fixes only, no new functions.
