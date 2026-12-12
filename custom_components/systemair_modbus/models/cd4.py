@@ -64,10 +64,157 @@ CD4_ALARM_LABELS: dict[str, str] = {
     "outdoor_air_sensor": "outdoor air sensor",
 }
 
+LEGACY_GENERATION_CD3 = "cd3"
+LEGACY_GENERATION_CD4 = "cd4"
+
+# CD3 does not implement REG_ALARMS_ALL_DETAILED. Its basic alarm register
+# and temperature-sensor fault register are decoded directly into logical
+# alarm states instead. CD3_ENTITY_ALARM_BITS retains the CD4 bit positions
+# only as stable entity ordering/unique-ID compatibility for the shared alarm
+# entities.
+CD3_UNSUPPORTED_ALARM_KEYS = frozenset({"low_supply_temperature", "defrost", "rh_sensor"})
+CD3_ENTITY_ALARM_BITS: tuple[tuple[int, str], ...] = tuple(
+    (bit, key) for bit, key in CD4_ALARM_BITS if key not in CD3_UNSUPPORTED_ALARM_KEYS
+)
+
+# CD3 REG_ALARMS_ALL bit layout. Bit 2 is unused and bit 6 is the aggregate
+# temperature-sensor alarm, deliberately replaced by the individual sensor
+# fault bits below.
+CD3_BASIC_ALARM_BITS: tuple[tuple[int, str], ...] = (
+    (0, "filter"),
+    (1, "fan"),
+    (3, "rotor"),
+    (4, "frost"),
+    (5, "pcu_pb"),
+    (7, "emergency_thermostat"),
+    (8, "damper"),
+)
+
+# CD3 REG_HC_TEMP_STATE input 1..5 fault bits.
+CD3_TEMP_SENSOR_FAULT_BITS: tuple[tuple[int, str], ...] = (
+    (0, "supply_air_sensor"),
+    (1, "extract_air_sensor"),
+    (2, "exhaust_air_preheater_sensor"),
+    (3, "over_temperature_frost_protection_sensor"),
+    (4, "outdoor_air_sensor"),
+)
+
+# CD4-only registers. The first poll reads the full legacy map because the EC
+# version is not known yet; once CD3 is detected, these are skipped so
+# unsupported addresses are not polled again. CD4 keeps reading REG_ALARMS_ALL
+# as a valid basic-alarm register even though the detailed register is used.
+# REG_HC_TEMP_SP_DEG and REG_HC_TEMP_SP_DEG_STEP were added in the newer A007
+# documentation and are absent from the CD3-era A005 register map.
+CD4_ONLY_REGISTER_KEYS = frozenset({
+    "di_functions_active",
+    "di_modbus_activation",
+    "alarms_detailed",
+    "temperature_regulation_setpoint",
+    "temperature_setting_step",
+})
+
+
+def _int_or_none(value: Any) -> int | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not number.is_integer():
+        return None
+    return int(number)
+
+
+def detected_legacy_controller_generation(data: dict[str, Any] | None) -> str | None:
+    """Return the EC register generation, or None when version data is absent."""
+    high = _int_or_none((data or {}).get("controller_version_high"))
+    if high is None:
+        return None
+    if high <= 4:
+        return LEGACY_GENERATION_CD3
+    return LEGACY_GENERATION_CD4
+
+
+def legacy_controller_generation(data: dict[str, Any] | None) -> str:
+    """Return the effective generation, preserving legacy CD4 behavior when unknown."""
+    return detected_legacy_controller_generation(data) or LEGACY_GENERATION_CD4
+
+
+def format_controller_version(data: dict[str, Any] | None) -> str | None:
+    """Format the EC program version shown by legacy controllers."""
+    values = [
+        _int_or_none((data or {}).get(key))
+        for key in ("controller_version_high", "controller_version_mid", "controller_version_low")
+    ]
+    if any(value is None for value in values):
+        return None
+    high, mid, low = values
+    return f"{high}.{mid:02d}.{low:02d}"
+
+
+def decode_cd4_alarm_states(data: dict[str, Any]) -> dict[str, bool | None]:
+    """Decode CD4 detailed alarm bits into logical alarm states."""
+    raw = _int_or_none(data.get("alarms_detailed"))
+    return {
+        key: None if raw is None else bool(raw & (1 << bit))
+        for bit, key in CD4_ALARM_BITS
+    }
+
+
+def decode_cd3_alarm_states(data: dict[str, Any]) -> dict[str, bool | None]:
+    """Decode CD3 alarm source registers into logical alarm states."""
+    alarms_all = _int_or_none(data.get("alarms_all"))
+    temperature_sensor_state = _int_or_none(data.get("temperature_sensor_state"))
+    states: dict[str, bool | None] = {}
+    for bit, key in CD3_BASIC_ALARM_BITS:
+        states[key] = None if alarms_all is None else bool(alarms_all & (1 << bit))
+    for bit, key in CD3_TEMP_SENSOR_FAULT_BITS:
+        states[key] = (
+            None
+            if temperature_sensor_state is None
+            else bool(temperature_sensor_state & (1 << bit))
+        )
+    return states
+
+
+def summarize_alarm_states(
+    states: dict[str, bool | None],
+) -> tuple[str | None, str | None]:
+    """Summarize logical alarm states conservatively for partial data.
+
+    A missing source register means the summary is unknown rather than
+    falsely reporting that no alarm is active. Two or more known active
+    alarms remain safe to report as "multiple" even when other causes are
+    unknown.
+    """
+    active_keys = [
+        key
+        for _bit, key in CD4_ALARM_BITS
+        if states.get(key) is True
+    ]
+    has_unknown = any(
+        states.get(key) is None
+        for _bit, key in CD4_ALARM_BITS
+        if key in states
+    )
+    if active_keys:
+        detail = ", ".join(CD4_ALARM_LABELS[key] for key in active_keys)
+    elif has_unknown:
+        detail = None
+    else:
+        detail = ""
+
+    if len(active_keys) >= 2:
+        return "multiple", detail
+    if has_unknown:
+        return None, detail
+    if len(active_keys) == 1:
+        return active_keys[0], detail
+    return "none", detail
+
 
 class Cd4Model:
     model_id = "legacy_cd4"
-    model_name = "Systemair CD4 (legacy)"
+    model_name = "Systemair CD3/CD4 (legacy)"
     manufacturer = "Systemair"
 
     # CD4 REG_SYSTEM_TYPE: documentation register 501, Modbus offset 500.
@@ -92,8 +239,20 @@ class Cd4Model:
     }
 
     @classmethod
-    def device_model_name(cls, raw_value: Any) -> str:
-        """Resolve a documented CD4 system type, with a safe fallback."""
+    def registers_for_data(cls, data: dict[str, Any] | None) -> tuple[RegisterDef, ...]:
+        """Return the register plan for the detected EC generation.
+
+        Unknown version data intentionally keeps the full map: version and the
+        generation-specific source registers must all be read once before the
+        generation can be detected reliably.
+        """
+        generation = detected_legacy_controller_generation(data)
+        excluded = CD4_ONLY_REGISTER_KEYS if generation == LEGACY_GENERATION_CD3 else frozenset()
+        return tuple(reg for reg in cls.REGISTERS if reg.key not in excluded)
+
+    @classmethod
+    def device_model_name(cls, raw_value: Any, *, controller_generation: str | None = None) -> str:
+        """Resolve a documented legacy system type, with a safe fallback."""
         try:
             code = int(raw_value)
             if raw_value is None or float(raw_value) != code:
@@ -101,7 +260,10 @@ class Cd4Model:
         except (TypeError, ValueError, OverflowError):
             return cls.model_name
         name = cls.SYSTEM_TYPE_MODELS.get(code)
-        return f"Systemair {name} (CD4)" if name else cls.model_name
+        if not name:
+            return cls.model_name
+        generation = "CD3" if controller_generation == LEGACY_GENERATION_CD3 else "CD4"
+        return f"Systemair {name} ({generation})"
 
     # --- Manual fan speed control (CD4) ---
     # CD4 uses the same register for status and command.
@@ -541,6 +703,26 @@ class Cd4Model:
             input_type="holding",
             data_type="uint16",
         ),
+        # REG_SYSTEM_PROG_V_HIGH/MID/LOW / docs 502..504. These are internal
+        # version words; the formatted controller_version sensor is derived.
+        RegisterDef(
+            key="controller_version_high",
+            address=r(501),
+            input_type="holding",
+            data_type="uint16",
+        ),
+        RegisterDef(
+            key="controller_version_mid",
+            address=r(502),
+            input_type="holding",
+            data_type="uint16",
+        ),
+        RegisterDef(
+            key="controller_version_low",
+            address=r(503),
+            input_type="holding",
+            data_type="uint16",
+        ),
 
         # ---------------------------------------------------------------------
         # Filter
@@ -561,7 +743,7 @@ class Cd4Model:
         # ---------------------------------------------------------------------
         # Digital inputs
         # Systemair docs 701/710/711 -> Modbus offsets 700/709/710
-        # di_physical_inputs: physical input states on the PCU-EC4 card.
+        # di_all: physical/reported input states on the PCU card.
         # di_functions_active: effective function state from any source
         #   (physical, Modbus or wireless); the user-facing switch state.
         # di_modbus_activation: readback of the software activation state
@@ -570,7 +752,7 @@ class Cd4Model:
         # sensors (see CD4_INTERNAL_SENSOR_KEYS in sensor.py).
         # ---------------------------------------------------------------------
         RegisterDef(
-            key="di_physical_inputs",
+            key="di_all",
             address=r(700),
             input_type="holding",
             data_type="uint16",
@@ -621,11 +803,20 @@ class Cd4Model:
 
         # ---------------------------------------------------------------------
         # Alarm diagnostics
+        # Systemair docs 801 -> Modbus offset 800: REG_ALARMS_ALL basic alarms.
+        # CD3 uses this register together with REG_HC_TEMP_STATE; CD4 primarily
+        # uses the detailed register below.
         # Systemair docs 802 -> Modbus offset 801: alarm relay state.
         # Systemair docs 803 -> Modbus offset 802: REG_ALARMS_ALL_DETAILED,
         # bit-per-alarm-cause bitfield decoded into binary sensors and the
         # combined active_alarms text sensor (see CD4_ALARM_BITS).
         # ---------------------------------------------------------------------
+        RegisterDef(
+            key="alarms_all",
+            address=r(800),
+            input_type="holding",
+            data_type="uint16",
+        ),
         RegisterDef(
             key="alarm_relay_active",
             address=r(801),
@@ -642,6 +833,10 @@ class Cd4Model:
 
     def compute_derived(self, data: dict[str, Any]) -> dict[str, Any]:
         out: dict[str, Any] = {}
+
+        generation = legacy_controller_generation(data)
+        out["controller_generation"] = generation
+        out["controller_version"] = format_controller_version(data)
 
         # Temperature inputs without a sensor connected read -40.4 °C
         # (seen on VTR200/B with EC 4.02.00 and 5.09.00, where the panel shows
@@ -706,34 +901,28 @@ class Cd4Model:
                 else f"{remaining} dager"
             )
 
-        # active_alarms: translatable enum state decoded from the
-        # REG_ALARMS_ALL_DETAILED bitfield. "none" when no alarm is active,
-        # the alarm key when exactly one is active, "multiple" otherwise.
-        # active_alarms_detail always carries the comma-separated labels for
-        # display as an entity attribute.
-        alarms_raw = data.get("alarms_detailed")
-        try:
-            alarms_value = int(float(alarms_raw)) if alarms_raw is not None else None
-        except (TypeError, ValueError):
-            alarms_value = None
+        # Decode generation-specific alarm source registers into logical
+        # per-alarm states. Individual entities can therefore represent
+        # unknown independently when only one CD3 source register is missing.
+        alarm_states = (
+            decode_cd3_alarm_states(data)
+            if generation == LEGACY_GENERATION_CD3
+            else decode_cd4_alarm_states(data)
+        )
+        out["alarm_states"] = alarm_states
+        out["active_alarms"], out["active_alarms_detail"] = summarize_alarm_states(
+            alarm_states
+        )
 
-        if alarms_value is None:
-            out["active_alarms"] = None
-            out["active_alarms_detail"] = None
+        # Generation-neutral digital-input state. CD4 distinguishes the
+        # reported physical input, effective function state and Modbus
+        # activation state; CD3 exposes only one reported input state.
+        di_all = _int_or_none(data.get("di_all"))
+        out["di_reported_state"] = di_all
+        if generation == LEGACY_GENERATION_CD3:
+            out["di_effective_state"] = di_all
+            out["di_modbus_activation"] = None
         else:
-            keys = [
-                key
-                for bit, key in CD4_ALARM_BITS
-                if alarms_value & (1 << bit)
-            ]
-            out["active_alarms_detail"] = (
-                ", ".join(CD4_ALARM_LABELS[key] for key in keys) if keys else ""
-            )
-            if not keys:
-                out["active_alarms"] = "none"
-            elif len(keys) == 1:
-                out["active_alarms"] = keys[0]
-            else:
-                out["active_alarms"] = "multiple"
+            out["di_effective_state"] = _int_or_none(data.get("di_functions_active"))
 
         return out

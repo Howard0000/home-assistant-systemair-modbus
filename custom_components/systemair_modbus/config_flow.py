@@ -187,7 +187,7 @@ class SystemairModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return vol.Schema({
             vol.Required(CONF_MODEL, default="save"): vol.In({
                 "save": "Systemair SAVE",
-                "legacy_cd4": "Systemair CD4 (legacy)",
+                "legacy_cd4": "Systemair CD3/CD4 (legacy)",
             }),
             vol.Required("serial_device"): SerialPortSelector(),
             vol.Required("baudrate", default=115200): vol.In([1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200]),

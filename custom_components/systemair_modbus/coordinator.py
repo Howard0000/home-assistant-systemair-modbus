@@ -36,7 +36,11 @@ class SystemairCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
-            base = await self.client.read_register_map([r.__dict__ for r in self.model.REGISTERS])
+            register_plan = self.model.REGISTERS
+            registers_for_data = getattr(self.model, "registers_for_data", None)
+            if registers_for_data is not None:
+                register_plan = registers_for_data(self.data)
+            base = await self.client.read_register_map([r.__dict__ for r in register_plan])
             # No register answered at all (gateway or unit unreachable): fail the
             # poll so entities become unavailable instead of showing derived
             # values computed from missing data. Partial results are still used.

@@ -5,6 +5,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
+from .models.cd4 import legacy_controller_generation
 
 
 STOP_ALLOWED_KEY = "fan_manual_stop_allowed_register"
@@ -35,16 +36,29 @@ class SystemairBaseEntity(CoordinatorEntity):
 
         # Device name is fixed at setup (unchanged behaviour); the model is
         # refreshed from live data in device_info below.
-        self._device_name = coordinator.model.device_model_name(
-            (coordinator.data or {}).get("system_type")
-        )
+        self._device_name = self._device_model_name(coordinator.data or {})
         self._attr_device_info = self._build_device_info(model=None)
+
+    def _device_model_name(self, data: dict) -> str:
+        model = self.coordinator.model
+        if getattr(model, "model_id", None) == "legacy_cd4":
+            return model.device_model_name(
+                data.get("system_type"),
+                controller_generation=legacy_controller_generation(data),
+            )
+        return model.device_model_name(data.get("system_type"))
+
+    def _controller_version(self, data: dict) -> str | None:
+        model = self.coordinator.model
+        if getattr(model, "model_id", None) != "legacy_cd4":
+            return None
+        return data.get("controller_version")
 
     def _stop_allowed(self) -> bool:
         """Whether the unit currently allows manual fan stop (live value)."""
         return manual_stop_allowed(self.coordinator.data)
 
-    def _build_device_info(self, model: str | None) -> DeviceInfo:
+    def _build_device_info(self, model: str | None, sw_version: str | None = None) -> DeviceInfo:
         """Build DeviceInfo from scratch.
 
         DeviceInfo is a dataclass in newer Home Assistant versions; copying it
@@ -58,13 +72,18 @@ class SystemairBaseEntity(CoordinatorEntity):
         }
         if model is not None:
             kwargs["model"] = model
+        if sw_version is not None:
+            kwargs["sw_version"] = sw_version
         return DeviceInfo(**kwargs)
 
     @property
     def device_info(self) -> DeviceInfo:
-        """Expose the detected CD4 or SAVE system type as device model."""
+        """Expose the detected legacy or SAVE system type as device model."""
         model = self.coordinator.model
         if getattr(model, "model_id", None) in ("legacy_cd4", "save"):
             data = self.coordinator.data or {}
-            return self._build_device_info(model.device_model_name(data.get("system_type")))
+            return self._build_device_info(
+                self._device_model_name(data),
+                sw_version=self._controller_version(data),
+            )
         return self._attr_device_info

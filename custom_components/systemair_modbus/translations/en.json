@@ -280,6 +280,9 @@
           "unknown": "Unknown"
         }
       },
+      "controller_version": {
+        "name": "EC version"
+      },
       "active_alarms": {
         "name": "Active alarms",
         "state": {

@@ -21,7 +21,7 @@ With RTU, the integration selects a **serial device** in Home Assistant instead 
 
 ## 2. Requirements
 
-- A Systemair SAVE or CD4 unit with an accessible Modbus interface.
+- A Systemair SAVE or legacy CD3/CD4 unit with an accessible Modbus interface.
 - **Home Assistant Connect AUX-2 with a USB-to-RS485 adapter plugged into its USB port**, or another compatible ESPHome-based RS485 device.
 - The device is available in Home Assistant and its serial proxy is exposed.
 - **Systemair Modbus** installed through HACS.
@@ -73,7 +73,7 @@ Click **Submit** to open the RTU settings.
 
 | Field | Description |
 |---|---|
-| **Model** | Select **Systemair SAVE** or **Systemair CD4 (legacy)** according to the controller installed. |
+| **Model** | Select **Systemair SAVE** or **Systemair CD3/CD4 (legacy)** according to the controller installed. |
 | **Serial device** | The **AUX-2 USB serial proxy** for the connected USB-to-RS485 adapter, or an equivalent ESPHome proxy. |
 | **Baud rate** | Must match the unit's Modbus settings. The screenshot shows `115200`, which is **not** a universal recommendation. |
 | **Parity** | **None**, **Even**, or **Odd** according to the unit settings. **Even** is selected in the screenshot. |
@@ -126,7 +126,7 @@ The physically tested AUX-2 connection to a **SAVE VTR 500** worked for both rea
 - Verify that you selected the **physically connected RS485 port**.
 - Check A/B wiring against the manufacturer's terminal labels.
 - Verify **baud rate, parity, stop bits and slave ID**.
-- Confirm the correct controller choice: SAVE or CD4.
+- Confirm the correct controller choice: SAVE or CD3/CD4.
 - Inspect Home Assistant logs for communication errors or timeouts.
 
 ### Some values are missing or reads are unstable
