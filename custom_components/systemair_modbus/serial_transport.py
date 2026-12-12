@@ -3,8 +3,18 @@ from __future__ import annotations
 import asyncio
 from modbus_connection import ModbusSerialParams
 from homeassistant.components.modbus import async_get_unit
+from homeassistant.exceptions import HomeAssistantError
 
 from .write_guard import is_command, raw_0_1c, validate_coil_write, validate_write
+
+def _no_response_error(exc: Exception) -> HomeAssistantError | None:
+    """Turn a timeout / lost link into a clear user-facing error."""
+    name = type(exc).__name__.lower()
+    message = str(exc).lower()
+    if isinstance(exc, TimeoutError) or "timeout" in name or "timeout" in message or "connection lost" in message:
+        return HomeAssistantError(f"Modbus RTU: no response from the unit ({exc})")
+    return None
+
 
 class SerialModbusTransport:
     """Serialize RTU reads and validated, allowlisted writes."""
@@ -22,6 +32,17 @@ class SerialModbusTransport:
     async def write_register(self, address: int, value: int) -> None:
         """FC06, serialized with reads; only writes allowed by the model write contract."""
         validate_write(self._model_id, address, value)
+        try:
+            await self._write_register_locked(address, value)
+        except HomeAssistantError:
+            raise
+        except Exception as exc:
+            friendly = _no_response_error(exc)
+            if friendly is not None:
+                raise friendly from exc
+            raise
+
+    async def _write_register_locked(self, address: int, value: int) -> None:
         async with self._io_lock:
             response = await self._unit.write_register(address, value)
             if response is False or (hasattr(response, "isError") and response.isError()):
@@ -36,10 +57,16 @@ class SerialModbusTransport:
     async def write_coil(self, address: int, value: bool) -> None:
         """FC05, serialized with reads; only coils allowed by the model write contract."""
         validate_coil_write(self._model_id, address)
-        async with self._io_lock:
-            response = await self._unit.write_coil(address, bool(value))
-            if response is False or (hasattr(response, "isError") and response.isError()):
-                raise RuntimeError(f"Modbus RTU FC05 failed at {address}: {response!r}")
+        try:
+            async with self._io_lock:
+                response = await self._unit.write_coil(address, bool(value))
+        except Exception as exc:
+            friendly = _no_response_error(exc)
+            if friendly is not None:
+                raise friendly from exc
+            raise
+        if response is False or (hasattr(response, "isError") and response.isError()):
+            raise RuntimeError(f"Modbus RTU FC05 failed at {address}: {response!r}")
         # No readback: coil activation state is not readable
         # (CD4 REG_DI_ALL reads back physical inputs, not activations).
 
