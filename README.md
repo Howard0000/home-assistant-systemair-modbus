@@ -1,19 +1,20 @@
-# 🌬️ Systemair Modbus v2.0.0 — One integration. Two protocols. 🚀
+# 🌬️ Systemair Modbus v2.1.0 — One integration. Three ways to connect. 🚀
 
 **English** · [Les på norsk](README.no.md)
 
-[![HACS](https://img.shields.io/badge/HACS-Default-green.svg)](https://hacs.xyz/) ![Version](https://img.shields.io/badge/Version-2.0.0-blue) ![Modbus TCP](https://img.shields.io/badge/Modbus-TCP%2FIP-0A7EA4) ![Modbus RTU](https://img.shields.io/badge/Modbus-RTU-0A7EA4)
+[![HACS](https://img.shields.io/badge/HACS-Default-green.svg)](https://hacs.xyz/) ![Version](https://img.shields.io/badge/Version-2.1.0-blue) ![Modbus TCP](https://img.shields.io/badge/Modbus-TCP%2FIP-0A7EA4) ![Modbus RTU](https://img.shields.io/badge/Modbus-RTU-0A7EA4)
 
 ### 🎉 A major milestone for Systemair Modbus
 
 **Modbus TCP/IP + Modbus RTU — together in one Home Assistant integration.**
 
-Version **2.0.0** introduces serial Modbus RTU communication alongside the existing TCP/IP connection, while continuing to support **Systemair SAVE** and **legacy CD4 (experimental)** controllers.
+Version **2.1.0** adds a third connection type, the local **SAVE Connect 2.0 HTTP API**, and support for older **CD3** controllers, alongside Modbus TCP/IP and Modbus RTU. **Systemair SAVE** and **legacy CD4/CD3 (experimental)** controllers are supported.
 
 - 🌐 **Modbus TCP/IP:** Connect through an Ethernet/Wi-Fi gateway such as Elfin EW11 or a compatible Systemair gateway.
 - 🔌 **Modbus RTU:** Connect through an ESPHome serial interface, including Home Assistant Connect AUX-2 with a USB–RS485 adapter and ESP32-based RS485 devices with a compatible ESPHome serial proxy.
+- 📡 **SAVE Connect 2.0 (HTTP API):** Connect directly to a SAVE Connect 2.0 unit on your network, without a gateway or wiring.
 - 🏠 **One integration:** Familiar Home Assistant entities and controls, regardless of connection method, where supported by the controller.
-- 🛠️ **Better documentation:** Dedicated [TCP/IP](docs/modbus-tcp.md) and [RTU](docs/modbus-rtu.md) setup guides.
+- 🛠️ **Better documentation:** Dedicated [TCP/IP](docs/modbus-tcp.md), [RTU](docs/modbus-rtu.md) and [HTTP API](docs/modbus-http.md) setup guides.
 
 The integration provides monitoring and control of Systemair ventilation units, with an emphasis on reliable communication, energy-efficient operation and stable entities. Features vary by model and configuration; see the compatibility table below for physically verified connections.
 
@@ -73,21 +74,19 @@ If in doubt, consult a qualified technician.
 
 ------------------------------------------------------------------------
 
-## Coming in v2.1.0 – beta available
+## New in v2.1.0
 
-These changes are available in **v2.1.0-beta.1**. The stable version is still 2.0.0.
-
-- **SAVE Connect 2.0 (experimental):** connect through the unit's local HTTP API, without Modbus TCP.
+- **SAVE Connect 2.0 (HTTP API):** connect through the unit's local HTTP API, without Modbus TCP. Reading and writing verified on real hardware.
+- **CD3:** older units with EC controller version below 5 (for example 4.02.00) are detected automatically and use the registers they have.
+- **CD4/CD3:** digital inputs (for example a fireplace function) can be controlled from Home Assistant.
+- **CD4:** detailed alarms, with one sensor per alarm and a sensor showing the active alarms.
+- **SAVE:** new heat recovery efficiency sensor, and corrected heat exchanger and calculated exhaust temperature sensors.
+- **SAVE:** estimated airflow now also works on units that report the model as, for example, `SAVE VSR 500`.
 - **Filter replaced** now restarts the filter timer.
-- Adjustable settings follow Systemair's documented limits; values the unit would ignore are rejected with an error message.
+- Adjustable settings follow Systemair's documented limits; values the unit would ignore are rejected with an error message. Supply-air setpoint 12–30 °C.
 - Correct filter alarm status when an alarm is acknowledged but still active.
-- Supply-air setpoint 12–30 °C.
-- **CD4:** digital inputs (for example a fireplace function) can be controlled from Home Assistant (from beta.3).
-- **CD4:** detailed alarms, with one sensor per alarm and a sensor showing the active alarms (from beta.4).
-- **SAVE:** new heat recovery efficiency sensor, and corrected heat exchanger and calculated exhaust temperature sensors (from beta.4).
-- Stability fixes: entities become unavailable when the unit does not answer, missing values are shown as unknown instead of invented numbers, and the polling interval is at least 10 seconds (from beta.5).
-- **CD3:** older units with EC controller version below 5 (for example 4.02.00) are detected automatically and use the registers they have (from beta.6).
-- **Modbus RTU:** a unit that does not answer is detected in about 20 seconds instead of several minutes (from beta.6).
+- Stability fixes: entities become unavailable when the unit does not answer, missing values are shown as unknown instead of invented numbers, and the polling interval is at least 10 seconds.
+- **Modbus RTU:** a unit that does not answer is detected in about 20 seconds instead of several minutes.
 - Requires Home Assistant **2026.10** or newer.
 
 See [CHANGELOG.md](CHANGELOG.md) for details.
@@ -123,7 +122,7 @@ correctness, stability and transparent entity behavior.
 
 ## 📋 Supported models and test status
 
-See the compatibility table below for SAVE and CD4 models, TCP/IP, RTU and airflow estimation.
+See the compatibility table below for SAVE, CD4 and CD3 models, TCP/IP, RTU and airflow estimation.
 
 ### 🧪 CD4 (legacy) -- experimental support
 
@@ -138,6 +137,13 @@ v1.3.0.
     continues
 -   Available features may vary between legacy unit models and
     configurations
+
+**CD3 (from v2.1.0):** Older units with EC controller version below 5
+(CD3 panel, for example EC 4.02.00) are detected automatically from the
+controller version. Registers that only exist on 5.x controllers are not
+read, so a few CD4 sensors are unavailable on CD3. The device shows
+*(CD3)* or *(CD4)* in the model name and the EC version as firmware.
+Verified on a VTR200/B and a VTR300/B with EC 4.02.00.
 
 ### What currently works
 
@@ -168,7 +174,7 @@ temperature OFF. It does **not** stop the ventilation fans.
 Fan Off is only available when the unit reports that manual fan stop is
 supported.
 
-### 🔌 CD4 digital inputs (from v2.1.0-beta.3)
+### 🔌 CD4/CD3 digital inputs (from v2.1.0)
 
 The CD4 control board has seven **digital inputs (DI1–DI7)**. These are terminals where a switch or contact can be connected, for example a button on the wall. When the contact closes, the unit does whatever that input is configured to do.
 
@@ -193,7 +199,7 @@ DI4 (heater on/off) is deliberately not exposed, and DI6 (damper test) is read-o
 - The switch shows whether the **function is actually active**, whether it was triggered from Home Assistant, a physical switch or wirelessly.
 - If the physical contact is closed, the function **cannot** be turned off from Home Assistant. The switch then returns to on at the next update.
 - Activating an input that is not configured most likely does nothing. If it is configured for something other than you expect, *that* happens. Only enable inputs you know the purpose of.
-- Tested on a VTR300 over Modbus TCP. Modbus RTU is not yet tested. Not available through SAVE Connect 2.0.
+- Tested on a VTR300 (CD4) over Modbus TCP, and on a VTR300/B with CD3 (EC 4.02.00). Not available through SAVE Connect 2.0.
 
 ### Testing and feedback
 
@@ -221,52 +227,56 @@ Issues.
 ----------------------------------------------------------------------
  ## ✅ Tested units / compatibility
 
-**✅ = physically tested connection. — = no confirmed physical test (does not mean unsupported).**
+**✅ = physically tested connection. — = no confirmed physical test (does not mean unsupported).** The HTTP API is only available on SAVE units with SAVE Connect 2.0.
 
 **Airflow estimation** indicates a model-specific calculation is available in the integration, not that it has been independently verified against measured airflow. In particular, the maximum airflow value for VTR 300 SAVE has not been independently verified. This calculation is not available for CD4.
 
-| Series | Model / type | Controller | TCP/IP tested | RTU tested | Airflow estimation (m³/h) |
-|---|---|---|:---:|:---:|:---:|
-| VSR | VSR 150 | CD4 | — | — | ❌ |
-| VSR | VSR 150/B | SAVE | — | — | ✅ |
-| VSR | VSR 200/B | SAVE | — | — | ✅ |
-| VSR | VSR 300 | SAVE | ✅ | — | ✅ |
-| VSR | VSR 300 | CD4 | — | — | ❌ |
-| VSR | VSR 300DE | CD4 | — | — | ❌ |
-| VSR | VSR 400 | SAVE | — | — | ✅ |
-| VSR | VSR 500 | SAVE | — | — | ✅ |
-| VSR | VSR 500 | CD4 | ✅ | — | ❌ |
-| VSR | VSR 700 | SAVE | — | — | ✅ |
-| VTR | VTR 100/B | SAVE | — | — | ✅ |
-| VTR | VTR 150K | SAVE | — | — | ✅ |
-| VTR | VTR 150K | CD4 | ✅ | — | ❌ |
-| VTR | VTR 150/B | SAVE | — | — | ✅ |
-| VTR | VTR 200B | CD4 | — | — | ❌ |
-| VTR | VTR 250/B | SAVE | ✅ | — | ✅ |
-| VTR | VTR 275/B | SAVE | — | — | ✅ |
-| VTR | VTR 300 | SAVE | ✅ | — | ✅ |
-| VTR | VTR 300 | CD4 | — | — | ❌ |
-| VTR | VTR 350/B | SAVE | ✅ | — | ✅ |
-| VTR | VTR 500 | SAVE | ✅ | ✅ | ✅ |
-| VTR | VTR 500 | CD4 | — | — | ❌ |
-| VTR | VTR 700 | SAVE | — | — | ✅ |
-| VTC | VTC 100 | CD4 | — | — | ❌ |
-| VTC | VTC 200 | CD4 | — | — | ❌ |
-| VTC | VTC 200-1 | SAVE | — | — | ✅ |
-| VTC | VTC 300 | SAVE | — | — | ✅ |
-| VTC | VTC 300 | CD4 | — | — | ❌ |
-| VTC | VTC 500 | SAVE | — | — | ✅ |
-| VTC | VTC 700 | SAVE | — | — | ✅ |
-| VTC | VTC 700 | CD4 | — | — | ❌ |
-| VSC | VSC 100 | SAVE | — | — | ✅ |
-| VSC | VSC 200 | SAVE | — | — | ✅ |
-| VSC | VSC 300 | SAVE | — | — | ✅ |
-| VR | VR 400 | CD4 | — | — | ❌ |
-| VR | VR 700 | CD4 | ✅ | — | ❌ |
-| VR | VR 700DK | CD4 | — | — | ❌ |
-| VR | VR 400DE | CD4 | — | — | ❌ |
+| Series | Model / type | Controller | TCP/IP tested | RTU tested | HTTP API tested | Airflow estimation (m³/h) |
+|---|---|---|:---:|:---:|:---:|:---:|
+| VSR | VSR 150 | CD4 | — | — | — | ❌ |
+| VSR | VSR 150/B | SAVE | — | — | — | ✅ |
+| VSR | VSR 200/B | SAVE | — | — | — | ✅ |
+| VSR | VSR 300 | SAVE | ✅ | — | — | ✅ |
+| VSR | VSR 300 | CD4 | — | — | — | ❌ |
+| VSR | VSR 300DE | CD4 | — | — | — | ❌ |
+| VSR | VSR 400 | SAVE | — | — | — | ✅ |
+| VSR | VSR 500 | SAVE | — | — | ✅ | ✅ |
+| VSR | VSR 500 | CD4 | ✅ | — | — | ❌ |
+| VSR | VSR 700 | SAVE | — | — | — | ✅ |
+| VTR | VTR 100/B | SAVE | — | — | — | ✅ |
+| VTR | VTR 150K | SAVE | — | — | — | ✅ |
+| VTR | VTR 150K | CD4 | ✅ | — | — | ❌ |
+| VTR | VTR 150/B | SAVE | — | — | — | ✅ |
+| VTR | VTR 200B | CD4 | ✅ | — | — | ❌ |
+| VTR | VTR 200B | CD3 | — | ✅ | — | ❌ |
+| VTR | VTR 250/B | SAVE | ✅ | — | ✅ | ✅ |
+| VTR | VTR 275/B | SAVE | — | — | — | ✅ |
+| VTR | VTR 300 | SAVE | ✅ | — | — | ✅ |
+| VTR | VTR 300 | CD4 | ✅ | — | — | ❌ |
+| VTR | VTR 300 | CD3 | — | — | — | ❌ |
+| VTR | VTR 350/B | SAVE | ✅ | — | — | ✅ |
+| VTR | VTR 500 | SAVE | ✅ | ✅ | — | ✅ |
+| VTR | VTR 500 | CD4 | — | — | — | ❌ |
+| VTR | VTR 700 | SAVE | — | — | — | ✅ |
+| VTC | VTC 100 | CD4 | — | — | — | ❌ |
+| VTC | VTC 200 | CD4 | — | — | — | ❌ |
+| VTC | VTC 200-1 | SAVE | — | — | — | ✅ |
+| VTC | VTC 300 | SAVE | — | — | — | ✅ |
+| VTC | VTC 300 | CD4 | — | — | — | ❌ |
+| VTC | VTC 500 | SAVE | — | — | — | ✅ |
+| VTC | VTC 700 | SAVE | — | — | — | ✅ |
+| VTC | VTC 700 | CD4 | — | — | — | ❌ |
+| VSC | VSC 100 | SAVE | — | — | — | ✅ |
+| VSC | VSC 200 | SAVE | — | — | — | ✅ |
+| VSC | VSC 300 | SAVE | — | — | — | ✅ |
+| VR | VR 400 | CD4 | — | — | — | ❌ |
+| VR | VR 700 | CD4 | ✅ | — | — | ❌ |
+| VR | VR 700DK | CD4 | — | — | — | ❌ |
+| VR | VR 400DE | CD4 | — | — | — | ❌ |
 
-**Previously documented testing:** VSR 300, VTR 250/B, VTR 300 and VTR 500 (SAVE) over TCP/IP, plus VSR 500 (CD4) and VTR 150K (CD4) over TCP/IP. VTR 350/B has been reported working but not fully tested across all features. VTR 500 SAVE has been tested for reads and writes over RTU with both AUX-2 and ESP32-C6.
+**Previously documented testing:** VSR 300, VTR 250/B, VTR 300 and VTR 500 (SAVE) over TCP/IP, plus VSR 500 (CD4) and VTR 150K (CD4) over TCP/IP. VTR 350/B has been reported working but not fully tested across all features. VTR 500 SAVE has been tested for reads and writes over RTU with both AUX-2 and ESP32-C6. VTR 200B with CD4 (EC 5.09.00) has been tested over TCP/IP, and VTR 300 with CD4 over TCP/IP. VTR 200B with CD3 (EC 4.02.00) has been tested over RTU. VTR 300 with CD3 (EC 4.02.00) has been reported working (CD3 detection, temperature and digital inputs), but the connection type was not reported.
+
+**SAVE Connect 2.0 (HTTP API):** reading and all writable entities verified on a SAVE VSR 500 (IAM SW 1.4.0, MB SW 1.23.0/1.24.0); reading verified on a SAVE VTR 250 (IAM SW 1.4.0).
 
 ---
 
@@ -328,11 +338,11 @@ Assistant using entities provided by this integration.
 
 The TCP/IP and RTU guides cover physical wiring, Home Assistant configuration and troubleshooting. **AUX-2 requires an external USB-to-RS485 adapter connected to its USB port** to connect to the ventilation unit's RS485 A/B terminals.
 
-### 🌐 Systemair SAVE Connect 2.0 (HTTP API) – experimental
+### 🌐 Systemair SAVE Connect 2.0 (HTTP API)
 
-> **Requires v2.1.0-beta.1 or newer.**
+> **Requires v2.1.0 or newer.**
 >
-> **Experimental.** Reading and writing are verified on a SAVE VSR 500 with IAM SW 1.4.0 (MB SW 1.23.0), and reading on a SAVE VTR 250 with IAM SW 1.4.0. Not every writable entity has been checked on hardware yet. Feedback is welcome in the issues.
+> Reading and all writable entities are verified on a SAVE VSR 500 with IAM SW 1.4.0 (MB SW 1.23.0 and 1.24.0), and reading on a SAVE VTR 250 with IAM SW 1.4.0. Feedback from other models is welcome in the issues.
 
 Some **SAVE Connect 2.0** units do not expose Modbus TCP. Instead, the unit runs a small web server on **port 80** (the "SystemAir IAM" web interface) that exposes the same registers through a compact HTTP API. This connection type uses that API; no gateway, adapter or wiring is required.
 
@@ -419,8 +429,12 @@ safer Modbus TCP writes, the SAVE Connect 2.0 HTTP API connection and
 the corrected heat recovery sensors.
 
 Special thanks to [**ChristopherSkarsethstuen**](https://github.com/ChristopherSkarsethstuen)
-for CD4 digital input control and detailed alarms, and to [**egilje**](https://github.com/egilje)
+for CD4 digital input control, detailed alarms and CD3 support, and to [**egilje**](https://github.com/egilje)
 for the fireplace request and finding the coil address.
+
+Special thanks to [**anbugge**](https://github.com/anbugge), [**egilje**](https://github.com/egilje),
+[**eireit**](https://github.com/eireit) and [**markopill**](https://github.com/markopill) for
+testing on real hardware in v2.1.0: CD3, Modbus RTU and SAVE Connect 2.0.
 
 Special thanks to [**francisrath**](https://github.com/francisrath) for
 register findings that corrected the filter reset, alarm states and

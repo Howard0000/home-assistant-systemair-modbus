@@ -1,6 +1,6 @@
 # SAVE Connect 2.0 (HTTP API) – connection guide
 
-> **Requires v2.1.0-beta.1 or newer.** **Experimental.** Reading and writing are verified on a SAVE VSR 500 with IAM SW 1.4.0 (MB SW 1.23.0), and reading on a SAVE VTR 250 with IAM SW 1.4.0. Not every writable entity has been checked on hardware yet.
+> **Requires v2.1.0 or newer.** Reading and all writable entities are verified on a SAVE VSR 500 with IAM SW 1.4.0 (MB SW 1.23.0 and 1.24.0), and reading on a SAVE VTR 250 with IAM SW 1.4.0.
 
 **Systemair Modbus for Home Assistant · SAVE**
 
