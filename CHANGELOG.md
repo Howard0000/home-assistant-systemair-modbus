@@ -5,6 +5,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] – 2026-12-20
+
+First stable release of the 2.1.0 series. It contains everything from 2.1.0-beta.1 to beta.6 (details in the sections below), plus the changes listed here.
+
+### Highlights
+
+- **SAVE Connect 2.0 (HTTP API):** new connection type for SAVE Connect 2.0 units without Modbus TCP (#106, @technot80). No longer marked as experimental: reading and all writable entities are verified on a SAVE VSR 500, and reading on a SAVE VTR 250.
+- **CD3:** older units with EC controller version below 5 are detected automatically (#116, @ChristopherSkarsethstuen).
+- **CD4/CD3:** digital inputs and detailed alarms (CD4).
+- **SAVE:** heat recovery efficiency sensor and corrected heat exchanger and exhaust temperature sensors.
+- **Stability:** no invented values, unavailable entities when the unit does not answer, minimum polling interval 10 seconds, faster detection of a silent Modbus RTU bus.
+- **Limits:** adjustable settings follow Systemair's documented limits.
+
+### Fixed
+
+- **SAVE:** Estimated airflow was always *unknown* on units that report the model with a `SAVE` prefix (for example `SAVE VSR 500`) or without `/B` (for example `SAVE VTR 250`). The model name is now matched while ignoring a leading `SAVE` and a trailing `/B`, and still only a single unambiguous match is accepted. Units that matched before get the same value as before. Reported and tested by @markopill (#121).
+
+### Changed
+
+- **SAVE Connect 2.0:** "experimental" removed from the setup dialog and the documentation.
+- **Documentation:** README (English and Norwegian) updated for 2.1.0: new section *New in v2.1.0*, CD3 described in the CD4 section, and the compatibility table updated: new *HTTP API tested* column (SAVE VSR 500 and VTR 250/B), VTR 200B and VTR 300 with CD4 marked as tested over TCP/IP, and new rows for VTR 200B (CD3, RTU) and VTR 300 (CD3).
+
+### Compatibility
+
+- Entity unique IDs and entity IDs are unchanged.
+- Requires Home Assistant 2026.10 or newer.
+- Upgrading from 2.0.0 needs no reconfiguration.
+
+### Tested
+
+- SAVE VSR 500 over SAVE Connect 2.0 (IAM SW 1.4.0, MB SW 1.23.0/1.24.0) by @markopill: reading, mode buttons, climate presets, Eco, supply-air setpoint, free cooling and manual fan speed, checked on the unit; estimated airflow with the #121 fix.
+- SAVE VTR 500 over Modbus TCP: estimated airflow unchanged with the #121 fix.
+- VTR200/B (CD3, EC 4.02.00) over Modbus RTU by @anbugge, and VTR300/B (CD3, EC 4.02.00) by @egilje: CD3 detection, temperature, fan speed and DI3.
+
+### Thanks
+
+- @technot80, @ChristopherSkarsethstuen, @francisrath, @anbugge, @egilje, @eireit and @markopill.
+
 ## [2.1.0-beta.6] – unreleased
 
 ### Added

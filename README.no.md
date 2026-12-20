@@ -1,19 +1,20 @@
-# 🌬️ Systemair Modbus v2.0.0 — Én integrasjon. To protokoller. 🚀
+# 🌬️ Systemair Modbus v2.1.0 — Én integrasjon. Tre måter å koble til. 🚀
 
 **Norsk** · [Read in English](README.md)
 
-[![HACS](https://img.shields.io/badge/HACS-Default-green.svg)](https://hacs.xyz/) ![Versjon](https://img.shields.io/badge/Versjon-2.0.0-blue) ![Modbus TCP](https://img.shields.io/badge/Modbus-TCP%2FIP-0A7EA4) ![Modbus RTU](https://img.shields.io/badge/Modbus-RTU-0A7EA4)
+[![HACS](https://img.shields.io/badge/HACS-Default-green.svg)](https://hacs.xyz/) ![Versjon](https://img.shields.io/badge/Versjon-2.1.0-blue) ![Modbus TCP](https://img.shields.io/badge/Modbus-TCP%2FIP-0A7EA4) ![Modbus RTU](https://img.shields.io/badge/Modbus-RTU-0A7EA4)
 
 ### 🎉 En milepæl for Systemair Modbus
 
 **Modbus TCP/IP + Modbus RTU — samlet i én Home Assistant-integrasjon.**
 
-Versjon **2.0.0** utvider integrasjonen med seriell Modbus RTU-kommunikasjon i tillegg til eksisterende TCP/IP, samtidig som støtten for **Systemair SAVE** og **eldre CD4-kontrollere (eksperimentell støtte)** videreføres.
+Versjon **2.1.0** legger til en tredje tilkoblingstype, det lokale **HTTP-API-et i SAVE Connect 2.0**, og støtte for eldre **CD3**-kontrollere, i tillegg til Modbus TCP/IP og Modbus RTU. **Systemair SAVE** og **eldre CD4/CD3-kontrollere (eksperimentell støtte)** støttes.
 
 - 🌐 **Modbus TCP/IP:** Tilkobling via Ethernet-/Wi-Fi-gateway, for eksempel Elfin EW11 eller en kompatibel Systemair-gateway.
 - 🔌 **Modbus RTU:** Tilkobling via ESPHome-seriegrensesnitt, inkludert Home Assistant Connect AUX-2 med USB–RS485-adapter og ESP32-baserte RS485-enheter med kompatibel ESPHome seriell proxy.
+- 📡 **SAVE Connect 2.0 (HTTP-API):** Koble direkte til en SAVE Connect 2.0-enhet på nettverket, uten gateway eller kabling.
 - 🏠 **Én integrasjon:** De samme kjente Home Assistant-entitetene og styringsmulighetene, der aggregatet støtter funksjonene.
-- 🛠️ **Bedre dokumentasjon:** Egne veiledninger for [TCP/IP](docs/modbus-tcp.no.md) og [RTU](docs/modbus-rtu.no.md).
+- 🛠️ **Bedre dokumentasjon:** Egne veiledninger for [TCP/IP](docs/modbus-tcp.no.md), [RTU](docs/modbus-rtu.no.md) og [HTTP-API](docs/modbus-http.md) (engelsk).
 
 Integrasjonen gir overvåking og styring av Systemair ventilasjonsaggregater med vekt på stabil kommunikasjon, energieffektiv drift og forutsigbare entiteter. Funksjoner varierer mellom modeller og konfigurasjoner; se kompatibilitetstabellen nedenfor for fysisk verifiserte tilkoblinger.
 
@@ -72,21 +73,19 @@ Ved usikkerhet, kontakt kvalifisert fagperson.
 
 ------------------------------------------------------------------------
 
-## Kommer i v2.1.0 – beta tilgjengelig
+## Nytt i v2.1.0
 
-Disse endringene finnes i **v2.1.0-beta.1**. Den stabile versjonen er fortsatt 2.0.0.
-
-- **SAVE Connect 2.0 (eksperimentell):** tilkobling via aggregatets lokale HTTP-API, uten Modbus TCP.
+- **SAVE Connect 2.0 (HTTP-API):** tilkobling via aggregatets lokale HTTP-API, uten Modbus TCP. Lesing og skriving er verifisert på ekte maskinvare.
+- **CD3:** eldre aggregater med EC-versjon under 5 (for eksempel 4.02.00) blir gjenkjent automatisk og bruker registrene de har.
+- **CD4/CD3:** digitale innganger (for eksempel peisfunksjon) kan styres fra Home Assistant.
+- **CD4:** detaljerte alarmer, med egen sensor for hver alarm og en sensor som viser aktive alarmer.
+- **SAVE:** ny sensor for varmegjenvinningsgrad, og rettet sensor for varmeveksler og beregnet avkasttemperatur.
+- **SAVE:** estimert luftmengde virker nå også på aggregater som rapporterer modellen som for eksempel `SAVE VSR 500`.
 - **Filter byttet** nullstiller nå filtertimeren.
-- Justerbare innstillinger følger Systemairs dokumenterte grenser. Verdier aggregatet ville ignorert, avvises med en feilmelding.
+- Justerbare innstillinger følger Systemairs dokumenterte grenser. Verdier aggregatet ville ignorert, avvises med en feilmelding. Tilluftssetpunkt 12–30 °C.
 - Riktig status for filteralarm når alarmen er kvittert, men fortsatt aktiv.
-- Tilluftssetpunkt 12–30 °C.
-- **CD4:** digitale innganger (for eksempel peisfunksjon) kan styres fra Home Assistant (fra beta.3).
-- **CD4:** detaljerte alarmer, med egen sensor for hver alarm og en sensor som viser aktive alarmer (fra beta.4).
-- **SAVE:** ny sensor for varmegjenvinningsgrad, og rettet sensor for varmeveksler og beregnet avkasttemperatur (fra beta.4).
-- Stabilitetsrettinger: entitetene blir utilgjengelige når aggregatet ikke svarer, manglende verdier vises som ukjent i stedet for oppdiktede tall, og oppdateringsintervallet er minst 10 sekunder (fra beta.5).
-- **CD3:** eldre aggregater med EC-versjon under 5 (for eksempel 4.02.00) blir gjenkjent automatisk og bruker registrene de har (fra beta.6).
-- **Modbus RTU:** et aggregat som ikke svarer, blir oppdaget etter omtrent 20 sekunder i stedet for flere minutter (fra beta.6).
+- Stabilitetsrettinger: entitetene blir utilgjengelige når aggregatet ikke svarer, manglende verdier vises som ukjent i stedet for oppdiktede tall, og oppdateringsintervallet er minst 10 sekunder.
+- **Modbus RTU:** et aggregat som ikke svarer, blir oppdaget etter omtrent 20 sekunder i stedet for flere minutter.
 - Krever Home Assistant **2026.10** eller nyere.
 
 Se [CHANGELOG.md](CHANGELOG.md) for detaljer.
@@ -124,7 +123,7 @@ stabilitet og transparent entitetsoppførsel.
 
 ## 📋 Støttede modeller og teststatus
 
-Se kompatibilitetstabellen nedenfor for SAVE- og CD4-modeller, TCP/IP, RTU og luftmengde-estimat.
+Se kompatibilitetstabellen nedenfor for SAVE-, CD4- og CD3-modeller, TCP/IP, RTU og luftmengde-estimat.
 
 ### 🧪 CD4 (legacy) – eksperimentell støtte
 
@@ -136,6 +135,13 @@ i integrasjonen og har blitt betydelig utvidet i v1.3.0.
 - CD4 bruker et annet Modbus-registerkart enn SAVE
 - Støtten er fortsatt **eksperimentell** mens testing på fysiske aggregater fortsetter
 - Tilgjengelige funksjoner kan variere mellom eldre aggregatmodeller og konfigurasjoner
+
+**CD3 (fra v2.1.0):** Eldre aggregater med EC-versjon under 5 (CD3-panel,
+for eksempel EC 4.02.00) blir gjenkjent automatisk ut fra versjonen på
+styrekortet. Registre som bare finnes på 5.x-styrekort, leses ikke, så noen
+få CD4-sensorer er ikke tilgjengelige på CD3. Enheten viser *(CD3)* eller
+*(CD4)* i modellnavnet og EC-versjonen som fastvare. Verifisert på en
+VTR200/B og en VTR300/B med EC 4.02.00.
 
 ### Hva som fungerer per nå
 
@@ -164,7 +170,7 @@ temperatur AV. Dette stopper **ikke** ventilasjonsviftene.
 Fan Av er bare tilgjengelig dersom aggregatet rapporterer at manuell
 viftestopp er tillatt.
 
-### 🔌 Digitale innganger på CD4 (fra v2.1.0-beta.3)
+### 🔌 Digitale innganger på CD4/CD3 (fra v2.1.0)
 
 CD4-kretskortet har sju **digitale innganger (DI1–DI7)**. Det er skrueklemmer der man kan koble en bryter eller kontakt, for eksempel en knapp på veggen. Når kontakten sluttes, gjør aggregatet det inngangen er satt opp til.
 
@@ -189,7 +195,7 @@ DI4 (varmer av/på) vises bevisst ikke, og DI6 (spjeldtest) er bare lesbar.
 - Bryteren viser om **funksjonen faktisk er aktiv**, uansett om den er utløst fra Home Assistant, en fysisk bryter eller trådløst.
 - Er den fysiske kontakten sluttet, kan funksjonen **ikke** slås av fra Home Assistant. Bryteren går da tilbake til på ved neste oppdatering.
 - Aktiverer du en inngang som ikke er satt opp, skjer det sannsynligvis ingenting. Er den satt opp til noe annet enn du tror, skjer *det*. Aktiver derfor bare innganger du vet hva gjør.
-- Testet på VTR300 over Modbus TCP. Modbus RTU er ennå ikke testet. Ikke tilgjengelig via SAVE Connect 2.0.
+- Testet på VTR300 (CD4) over Modbus TCP, og på VTR300/B med CD3 (EC 4.02.00). Ikke tilgjengelig via SAVE Connect 2.0.
 
 ### Testing og tilbakemelding
 
@@ -216,52 +222,56 @@ Rapporter gjerne både vellykkede tester og uventet oppførsel via GitHub Issues
 
 ## ✅ Testede aggregater / kompatibilitet
 
-**✅ = fysisk testet tilkobling. — = ikke bekreftet fysisk testet (betyr ikke at tilkoblingen ikke støttes).**
+**✅ = fysisk testet tilkobling. — = ikke bekreftet fysisk testet (betyr ikke at tilkoblingen ikke støttes).** HTTP-API-et finnes bare på SAVE-aggregater med SAVE Connect 2.0.
 
 **Luftmengde-estimat** betyr at modellen har en modellspesifikk beregning i integrasjonen. Det betyr ikke at beregningen er verifisert mot målte luftmengder. Spesielt er maksimumsverdien for VTR 300 SAVE ikke uavhengig verifisert. CD4 har ikke denne beregningen.
 
-| Serie | Modell / type | Kontroller | TCP/IP testet | RTU testet | Luftmengde-estimat (m³/h) |
-|---|---|---|:---:|:---:|:---:|
-| VSR | VSR 150 | CD4 | — | — | ❌ |
-| VSR | VSR 150/B | SAVE | — | — | ✅ |
-| VSR | VSR 200/B | SAVE | — | — | ✅ |
-| VSR | VSR 300 | SAVE | ✅ | — | ✅ |
-| VSR | VSR 300 | CD4 | — | — | ❌ |
-| VSR | VSR 300DE | CD4 | — | — | ❌ |
-| VSR | VSR 400 | SAVE | — | — | ✅ |
-| VSR | VSR 500 | SAVE | — | — | ✅ |
-| VSR | VSR 500 | CD4 | ✅ | — | ❌ |
-| VSR | VSR 700 | SAVE | — | — | ✅ |
-| VTR | VTR 100/B | SAVE | — | — | ✅ |
-| VTR | VTR 150K | SAVE | — | — | ✅ |
-| VTR | VTR 150K | CD4 | ✅ | — | ❌ |
-| VTR | VTR 150/B | SAVE | — | — | ✅ |
-| VTR | VTR 200B | CD4 | — | — | ❌ |
-| VTR | VTR 250/B | SAVE | ✅ | — | ✅ |
-| VTR | VTR 275/B | SAVE | — | — | ✅ |
-| VTR | VTR 300 | SAVE | ✅ | — | ✅ |
-| VTR | VTR 300 | CD4 | — | — | ❌ |
-| VTR | VTR 350/B | SAVE | ✅ | — | ✅ |
-| VTR | VTR 500 | SAVE | ✅ | ✅ | ✅ |
-| VTR | VTR 500 | CD4 | — | — | ❌ |
-| VTR | VTR 700 | SAVE | — | — | ✅ |
-| VTC | VTC 100 | CD4 | — | — | ❌ |
-| VTC | VTC 200 | CD4 | — | — | ❌ |
-| VTC | VTC 200-1 | SAVE | — | — | ✅ |
-| VTC | VTC 300 | SAVE | — | — | ✅ |
-| VTC | VTC 300 | CD4 | — | — | ❌ |
-| VTC | VTC 500 | SAVE | — | — | ✅ |
-| VTC | VTC 700 | SAVE | — | — | ✅ |
-| VTC | VTC 700 | CD4 | — | — | ❌ |
-| VSC | VSC 100 | SAVE | — | — | ✅ |
-| VSC | VSC 200 | SAVE | — | — | ✅ |
-| VSC | VSC 300 | SAVE | — | — | ✅ |
-| VR | VR 400 | CD4 | — | — | ❌ |
-| VR | VR 700 | CD4 | ✅ | — | ❌ |
-| VR | VR 700DK | CD4 | — | — | ❌ |
-| VR | VR 400DE | CD4 | — | — | ❌ |
+| Serie | Modell / type | Kontroller | TCP/IP testet | RTU testet | HTTP-API testet | Luftmengde-estimat (m³/h) |
+|---|---|---|:---:|:---:|:---:|:---:|
+| VSR | VSR 150 | CD4 | — | — | — | ❌ |
+| VSR | VSR 150/B | SAVE | — | — | — | ✅ |
+| VSR | VSR 200/B | SAVE | — | — | — | ✅ |
+| VSR | VSR 300 | SAVE | ✅ | — | — | ✅ |
+| VSR | VSR 300 | CD4 | — | — | — | ❌ |
+| VSR | VSR 300DE | CD4 | — | — | — | ❌ |
+| VSR | VSR 400 | SAVE | — | — | — | ✅ |
+| VSR | VSR 500 | SAVE | — | — | ✅ | ✅ |
+| VSR | VSR 500 | CD4 | ✅ | — | — | ❌ |
+| VSR | VSR 700 | SAVE | — | — | — | ✅ |
+| VTR | VTR 100/B | SAVE | — | — | — | ✅ |
+| VTR | VTR 150K | SAVE | — | — | — | ✅ |
+| VTR | VTR 150K | CD4 | ✅ | — | — | ❌ |
+| VTR | VTR 150/B | SAVE | — | — | — | ✅ |
+| VTR | VTR 200B | CD4 | ✅ | — | — | ❌ |
+| VTR | VTR 200B | CD3 | — | ✅ | — | ❌ |
+| VTR | VTR 250/B | SAVE | ✅ | — | ✅ | ✅ |
+| VTR | VTR 275/B | SAVE | — | — | — | ✅ |
+| VTR | VTR 300 | SAVE | ✅ | — | — | ✅ |
+| VTR | VTR 300 | CD4 | ✅ | — | — | ❌ |
+| VTR | VTR 300 | CD3 | — | — | — | ❌ |
+| VTR | VTR 350/B | SAVE | ✅ | — | — | ✅ |
+| VTR | VTR 500 | SAVE | ✅ | ✅ | — | ✅ |
+| VTR | VTR 500 | CD4 | — | — | — | ❌ |
+| VTR | VTR 700 | SAVE | — | — | — | ✅ |
+| VTC | VTC 100 | CD4 | — | — | — | ❌ |
+| VTC | VTC 200 | CD4 | — | — | — | ❌ |
+| VTC | VTC 200-1 | SAVE | — | — | — | ✅ |
+| VTC | VTC 300 | SAVE | — | — | — | ✅ |
+| VTC | VTC 300 | CD4 | — | — | — | ❌ |
+| VTC | VTC 500 | SAVE | — | — | — | ✅ |
+| VTC | VTC 700 | SAVE | — | — | — | ✅ |
+| VTC | VTC 700 | CD4 | — | — | — | ❌ |
+| VSC | VSC 100 | SAVE | — | — | — | ✅ |
+| VSC | VSC 200 | SAVE | — | — | — | ✅ |
+| VSC | VSC 300 | SAVE | — | — | — | ✅ |
+| VR | VR 400 | CD4 | — | — | — | ❌ |
+| VR | VR 700 | CD4 | ✅ | — | — | ❌ |
+| VR | VR 700DK | CD4 | — | — | — | ❌ |
+| VR | VR 400DE | CD4 | — | — | — | ❌ |
 
-**Bekreftet i tidligere dokumentasjon:** VSR 300, VTR 250/B, VTR 300 og VTR 500 (SAVE) via TCP/IP, samt VSR 500 (CD4) og VTR 150K (CD4) via TCP/IP. VTR 350/B er rapportert fungerende, men ikke fullstendig funksjonstestet. VTR 500 SAVE er testet med lesing og skriving via RTU med både AUX-2 og ESP32-C6.
+**Bekreftet i tidligere dokumentasjon:** VSR 300, VTR 250/B, VTR 300 og VTR 500 (SAVE) via TCP/IP, samt VSR 500 (CD4) og VTR 150K (CD4) via TCP/IP. VTR 350/B er rapportert fungerende, men ikke fullstendig funksjonstestet. VTR 500 SAVE er testet med lesing og skriving via RTU med både AUX-2 og ESP32-C6. VTR 200B med CD4 (EC 5.09.00) er testet via TCP/IP, og VTR 300 med CD4 via TCP/IP. VTR 200B med CD3 (EC 4.02.00) er testet via RTU. VTR 300 med CD3 (EC 4.02.00) er rapportert fungerende (CD3-gjenkjenning, temperatur og digitale innganger), men tilkoblingstypen er ikke oppgitt.
+
+**SAVE Connect 2.0 (HTTP-API):** lesing og alle skrivbare entiteter er verifisert på en SAVE VSR 500 (IAM SW 1.4.0, MB SW 1.23.0/1.24.0); lesing er verifisert på en SAVE VTR 250 (IAM SW 1.4.0).
 
 ---
 
@@ -323,15 +333,15 @@ Home Assistant ved bruk av entiteter fra denne integrasjonen.
 
 Veiledningene for TCP/IP og RTU dekker fysisk tilkobling, konfigurering i Home Assistant og feilsøking. **AUX-2 krever en ekstern USB–RS485-adapter i AUX-2 sin USB-port** for tilkobling til RS485 A/B på aggregatet.
 
-### 🌐 Systemair SAVE Connect 2.0 (HTTP-API) – eksperimentell
+### 🌐 Systemair SAVE Connect 2.0 (HTTP-API)
 
-> **Krever v2.1.0-beta.1 eller nyere.**
+> **Krever v2.1.0 eller nyere.**
 >
-> **Eksperimentell.** Lesing og skriving er verifisert på en SAVE VSR 500 med IAM SW 1.4.0 (MB SW 1.23.0), og lesing på en SAVE VTR 250 med IAM SW 1.4.0. Ikke alle skrivbare entiteter er sjekket på maskinvare ennå. Tilbakemeldinger tas gjerne imot i issues.
+> Lesing og alle skrivbare entiteter er verifisert på en SAVE VSR 500 med IAM SW 1.4.0 (MB SW 1.23.0 og 1.24.0), og lesing på en SAVE VTR 250 med IAM SW 1.4.0. Tilbakemeldinger fra andre modeller tas gjerne imot i issues.
 
 Noen **SAVE Connect 2.0**-enheter har ikke Modbus TCP. Enheten har i stedet en liten webserver på **port 80** med et HTTP-API som gir tilgang til de samme registrene. Denne tilkoblingstypen bruker det API-et, så det trengs verken gateway, adapter eller kabling.
 
-**Oppsett:** Velg **Systemair SAVE Connect 2.0 (HTTP-API, eksperimentell)** når du legger til integrasjonen, og oppgi IP-adresse, port (`80`) og oppdateringsintervall. Bare SAVE støttes.
+**Oppsett:** Velg **Systemair SAVE Connect 2.0 (HTTP-API)** når du legger til integrasjonen, og oppgi IP-adresse, port (`80`) og oppdateringsintervall. Bare SAVE støttes.
 
 **Sikkerhet:** API-et har ikke passord. Alle som når port 80 på enheten, kan lese og skrive registre. Hold enheten på et nettverk du stoler på, og eksponer aldri port 80 mot internett. Integrasjonen skriver bare registre og verdier som står i skrivekontrakten.
 
@@ -397,9 +407,13 @@ sikrere skriving over Modbus TCP, tilkoblingen via HTTP-API-et i
 SAVE Connect 2.0 og rettelsen av varmegjenvinningssensorene.
 
 Spesiell takk til [**ChristopherSkarsethstuen**](https://github.com/ChristopherSkarsethstuen)
-for styring av de digitale inngangene og detaljerte alarmer på CD4, og til
+for styring av de digitale inngangene, detaljerte alarmer på CD4 og CD3-støtten, og til
 [**egilje**](https://github.com/egilje) for ønsket om peisstyring og
 funnet av coil-adressen.
+
+Spesiell takk til [**anbugge**](https://github.com/anbugge), [**egilje**](https://github.com/egilje),
+[**eireit**](https://github.com/eireit) og [**markopill**](https://github.com/markopill) for
+testing på ekte maskinvare i v2.1.0: CD3, Modbus RTU og SAVE Connect 2.0.
 
 Spesiell takk til [**francisrath**](https://github.com/francisrath) for
 registerfunn som rettet filternullstillingen, alarmstatusene og
