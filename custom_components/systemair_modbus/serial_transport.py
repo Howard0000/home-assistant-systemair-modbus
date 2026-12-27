@@ -5,6 +5,7 @@ from modbus_connection import ModbusSerialParams
 from homeassistant.components.modbus import async_get_unit
 from homeassistant.exceptions import HomeAssistantError
 
+from .register_decoding import scaled_register_value
 from .write_guard import is_command, raw_0_1c, validate_coil_write, validate_write
 
 def _no_response_error(exc: Exception) -> HomeAssistantError | None:
@@ -111,8 +112,7 @@ class SerialModbusTransport:
             raw = int(words[0]) & 0xffff
             if reg.data_type == "int16" and raw >= 0x8000:
                 raw -= 0x10000
-        value = raw * reg.scale + reg.offset
-        return round(value, reg.precision) if reg.precision is not None else value
+        return scaled_register_value(raw, reg.scale, reg.offset, reg.precision)
 
     async def read_block(self, regs):
         """Read one contiguous, same-function block and decode each register."""
@@ -137,7 +137,8 @@ class SerialModbusTransport:
                 raw = int(words[index]) & 0xffff
                 if reg.data_type == "int16" and raw >= 0x8000:
                     raw -= 0x10000
-            value = raw * reg.scale + reg.offset
-            result[reg.key] = round(value, reg.precision) if reg.precision is not None else value
+            result[reg.key] = scaled_register_value(
+                raw, reg.scale, reg.offset, reg.precision
+            )
             index += width
         return result

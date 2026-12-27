@@ -24,6 +24,7 @@ import inspect
 
 from pymodbus.client import AsyncModbusTcpClient
 
+from .register_decoding import scaled_register_value
 from .write_guard import raw_0_1c, validate_coil_write, validate_write
 
 _LOGGER = logging.getLogger(__name__)
@@ -624,16 +625,12 @@ class ModbusTcpClient:
                     if raw is None:
                         continue
 
-                    scale = float(d.get("scale", 1.0) or 1.0)
-                    offset = float(d.get("offset", 0.0) or 0.0)
-                    val: Any = raw * scale + offset
-
-                    precision = d.get("precision")
-                    if precision is not None:
-                        try:
-                            val = round(float(val), int(precision))
-                        except Exception:  # noqa: BLE001
-                            pass
+                    val = scaled_register_value(
+                        raw,
+                        d.get("scale", 1.0),
+                        d.get("offset", 0.0),
+                        d.get("precision"),
+                    )
 
                     if key:
                         results[key] = val
