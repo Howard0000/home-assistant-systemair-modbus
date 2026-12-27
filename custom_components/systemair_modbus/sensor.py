@@ -19,6 +19,7 @@ from .models.cd4 import (
     LEGACY_GENERATION_CD3,
     legacy_controller_generation,
 )
+from .register_decoding import register_display_precision
 
 
 # Prefixes we want to strip from internal keys to make nicer names/object_ids.
@@ -471,6 +472,13 @@ class SystemairRegisterSensor(SystemairBaseEntity, SensorEntity):
             self._attr_state_class = None
         else:
             self._enum_map = None
+            display_precision = register_display_precision(
+                reg.scale,
+                reg.offset,
+                reg.precision,
+            )
+            if display_precision is not None:
+                self._attr_suggested_display_precision = display_precision
 
     @property
     def native_value(self):

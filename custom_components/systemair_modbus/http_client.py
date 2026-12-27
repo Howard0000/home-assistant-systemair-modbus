@@ -34,6 +34,7 @@ import aiohttp
 import yarl
 
 from .models.save import SaveModel
+from .register_decoding import scaled_register_value
 from .write_guard import WriteRejected, raw_0_1c, validate_write
 
 _LOGGER = logging.getLogger(__name__)
@@ -298,17 +299,12 @@ class HttpModbusClient:
         except KeyError:
             return None
 
-        scale = float(register.get("scale", 1.0) or 1.0)
-        offset = float(register.get("offset", 0.0) or 0.0)
-        value: Any = raw * scale + offset
-
-        precision = register.get("precision")
-        if precision is not None:
-            try:
-                value = round(float(value), int(precision))
-            except (TypeError, ValueError):
-                pass
-        return value
+        return scaled_register_value(
+            raw,
+            register.get("scale", 1.0),
+            register.get("offset", 0.0),
+            register.get("precision"),
+        )
 
     # ----------------------------
     # Public API (matches ModbusTcpClient)
