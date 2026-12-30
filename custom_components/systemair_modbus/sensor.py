@@ -204,6 +204,7 @@ CD4_TRANSLATED_SENSOR_KEYS: set[str] = {
     "temperature_sensor_4",
     "temperature_sensor_5",
     "temperature_sensor_state",
+    "extract_air_humidity",
     "rotor_state",
     "defrost_state",
     "system_type",

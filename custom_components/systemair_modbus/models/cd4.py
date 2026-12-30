@@ -111,6 +111,9 @@ CD4_ONLY_REGISTER_KEYS = frozenset({
     "alarms_detailed",
     "temperature_regulation_setpoint",
     "temperature_setting_step",
+    # Extract air relative humidity (docs 381). Verified on a CD4 unit
+    # (VTC 200, EC 5.09.00); not confirmed on CD3, so it is skipped there.
+    "extract_air_humidity",
 })
 
 
@@ -376,6 +379,9 @@ class Cd4Model:
         # disabled by default until their bit/state mappings are verified.
         # The relay/capability values are exposed as binary_sensor entities.
         "defrost_state",
+
+        # Extract air relative humidity from the built-in RH sensor.
+        "extract_air_humidity",
 
         # Existing system/filter values
         "filter_replacement_period",
@@ -675,6 +681,24 @@ class Cd4Model:
             address=r(218),
             input_type="holding",
             data_type="uint16",
+        ),
+
+        # ---------------------------------------------------------------------
+        # Humidity
+        # Systemair docs 381 -> Modbus offset 380
+        # Extract air relative humidity (%) from the unit's RH sensor.
+        # Verified on VTC 200 (CD4, EC 5.09.00): rises from ~45-49 % to
+        # ~70-77 % within minutes of a shower and decays over ~30-60 min,
+        # independent of fan speed.
+        # ---------------------------------------------------------------------
+        RegisterDef(
+            key="extract_air_humidity",
+            address=r(380),
+            input_type="holding",
+            data_type="uint16",
+            unit="%",
+            device_class="humidity",
+            state_class="measurement",
         ),
 
         # ---------------------------------------------------------------------

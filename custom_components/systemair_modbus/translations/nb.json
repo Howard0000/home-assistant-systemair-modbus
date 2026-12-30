@@ -153,6 +153,9 @@
       "temperature_sensor_5": {
         "name": "Utetemperatur"
       },
+      "extract_air_humidity": {
+        "name": "Luftfuktighet avtrekk"
+      },
       "temperature_sensor_state": {
         "name": "Temperatursensorstatus – råverdi"
       },
