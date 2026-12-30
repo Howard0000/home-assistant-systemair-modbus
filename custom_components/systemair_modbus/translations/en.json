@@ -153,6 +153,9 @@
       "temperature_sensor_5": {
         "name": "Outdoor air temperature"
       },
+      "extract_air_humidity": {
+        "name": "Extract air humidity"
+      },
       "temperature_sensor_state": {
         "name": "Temperature sensor status – raw value"
       },

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **CD4:** Extract air relative humidity sensor (`extract_air_humidity`, documentation register 381, Modbus offset 380) from the unit's built-in RH sensor, enabled by default. Not read on CD3 units, where the register is not confirmed. Verified on a VTC 200 (CD4, EC 5.09.00) over Modbus TCP: the value follows shower events (about 45–49 % rising to 70–77 % within minutes) and is independent of fan speed.
+
 ## [2.1.0] – 2026-12-20
 
 First stable release of the 2.1.0 series. It contains everything from 2.1.0-beta.1 to beta.6 (details in the sections below), plus the changes listed here.
